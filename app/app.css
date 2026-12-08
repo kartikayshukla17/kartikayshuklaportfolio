@@ -771,14 +771,16 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
     0 1px 2px rgb(0 0 0 / 0.12),
     0 4px 10px -3px color-mix(in oklab, var(--cta-bg), transparent 45%);
 }
-/* room for the pixel ripple: kept inside the button, painted behind the label */
-.btn--primary { position: relative; isolation: isolate; overflow: hidden; }
+/* room for the pixel ripple: kept inside the button, painted behind the label. The canvas
+   rounds itself rather than the button clipping it, so a touch hit ring can reach outside */
+.btn--primary { position: relative; isolation: isolate; }
 .pixel-ripple {
   position: absolute;
   inset: 0;
   z-index: -1;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   pointer-events: none;
 }
 .btn--primary:not(:disabled):active {
@@ -907,19 +909,25 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 /* a tapped row answers the finger the way a hovered row answers the cursor */
 .work__row:active, .index__row:active { background: var(--surface); transition-duration: var(--m-press); }
 
-/* fingers need more room than a cursor */
+/* Fingers need more room than a cursor, but the controls keep their desktop size (36px,
+   chips 30px). An invisible ring grows each target to 44px without growing the layout. Every
+   ring reaches only into its own gap, so no two overlap. */
 @media (pointer: coarse) {
-  :root { --btn-h: 40px; --chip-h: 36px; }
-  /* 40px to see, 44px to hit: an invisible ring grows the target without growing the layout */
-  .icon-link, .theme-toggle, .email__copy { position: relative; }
-  .icon-link::before, .theme-toggle::before, .email__copy::before,
-  .topic::before {
+  .btn, .icon-link, .theme-toggle, .email__link, .email__copy { position: relative; }
+  .btn::before, .icon-link::before, .theme-toggle::before,
+  .email__link::before, .email__copy::before, .topic::before {
     content: "";
     position: absolute;
-    inset: -2px;
+    inset: -4px;
   }
-  .email__copy::before { inset: -2px -4px; } /* 36px wide: 4px each side reaches 44 */
-  .topic::before { inset: -3px -1px; }       /* 3px margins: grows into its own gap, never a neighbour's */
+  /* the address fills the pill up to the divider; the copy ring stops at the divider */
+  .email__link::before { inset: -12px -12px -12px -13px; }
+  .email__copy::before { inset: -4px -4px -4px 0; }
+  /* GitHub and LinkedIn: an 8px gap holds both 4px rings */
+  .reach__social { gap: 8px; }
+  /* chips: 4px rows, 2px sides, so a ring fills its chip's own margin (38px tall) */
+  .topic { margin: 4px 2px; }
+  .topic::before { inset: -4px -2px; }
 }
 
 /* ---------- Tooltip ---------- */
