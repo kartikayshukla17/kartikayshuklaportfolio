@@ -1,0 +1,454 @@
+{
+  "$description": "Dark theme for kartikay-portfolio, from app/app.css (:root[data-theme=\"dark\"]). Same token paths as light.json.",
+  "color": {
+    "$type": "color",
+    "canvas": {
+      "$value": "#0b0b0c",
+      "$description": "CSS: --canvas. Page behind the sheet (under the night valley image)"
+    },
+    "sheet": {
+      "$value": "#141416",
+      "$description": "CSS: --bg. The page itself; also the face of raised controls"
+    },
+    "surface": {
+      "$value": "#1c1c1f",
+      "$description": "CSS: --surface. Hovered rows, tiles, pressed copy button"
+    },
+    "card": {
+      "$value": "#1c1c1f",
+      "$description": "CSS: --card. Preview card, textarea"
+    },
+    "text": {
+      "primary": {
+        "$value": "#f2f2f3",
+        "$description": "CSS: --ink. Headings and names"
+      },
+      "secondary": {
+        "$value": "#c6c6cb",
+        "$description": "CSS: --ink-2. Reading text"
+      },
+      "muted": {
+        "$value": "#8e8e95",
+        "$description": "CSS: --muted. Labels, dates, metadata"
+      },
+      "faint": {
+        "$value": "#5c5c62",
+        "$description": "CSS: --faint. Decoration only, never text"
+      }
+    },
+    "border": {
+      "subtle": {
+        "$value": "#242428",
+        "$description": "CSS: --line"
+      },
+      "strong": {
+        "$value": "#34343a",
+        "$description": "CSS: --line-strong. Raised-control edge, field underline, dividers"
+      },
+      "strong-hover": {
+        "$value": "#56565b",
+        "$description": "Resolved color-mix(in oklab, --line-strong, --ink 20%). Raised-control edge on hover"
+      }
+    },
+    "focus": {
+      "$value": "#f2f2f3",
+      "$description": "CSS: --focus. 2px outline, 2px offset"
+    },
+    "error": {
+      "$value": "#ff7b72",
+      "$description": "CSS: --error"
+    },
+    "accent": {
+      "default": {
+        "$value": "#f0703f",
+        "$description": "CSS: --accent. Caret, filled-field underline, terminal highlights. Not for text on white"
+      },
+      "soft": {
+        "$value": "#f0703f2e",
+        "$description": "CSS: --accent-soft. Selection, textarea focus ring, focused field fill"
+      }
+    },
+    "cta": {
+      "bg": {
+        "$value": "#f0703f",
+        "$description": "CSS: --cta-bg. Dark label on it: 6.2:1"
+      },
+      "bg-hover": {
+        "$value": "#f4865a",
+        "$description": "CSS: --cta-bg-hover"
+      },
+      "text": {
+        "$value": "#141416",
+        "$description": "CSS: --cta-ink"
+      },
+      "edge": {
+        "$value": "#ca5d34",
+        "$description": "Resolved color-mix(in oklab, --cta-bg, black 12%)"
+      },
+      "edge-pressed": {
+        "$value": "#be5730",
+        "$description": "Resolved color-mix(in oklab, --cta-bg, black 16%)"
+      }
+    },
+    "inverse": {
+      "bg": {
+        "$value": "#f2f2f3",
+        "$description": "CSS: --btn-bg. Selected topic chip, skip link"
+      },
+      "bg-hover": {
+        "$value": "#dcdce0",
+        "$description": "CSS: --btn-bg-hover"
+      },
+      "text": {
+        "$value": "#141416",
+        "$description": "CSS: --btn-ink. Also tooltip text on a color.text.primary bubble"
+      }
+    },
+    "dot": {
+      "$value": "{color.border.strong}",
+      "$description": "CSS: --dot-1/2/3 (all three are equal). Section dividers, terminal window dots"
+    },
+    "image-outline": {
+      "$value": "#ffffff1a",
+      "$description": "CSS: --image-outline. 1px inset outline on avatar and product marks"
+    },
+    "terminal": {
+      "bg": {
+        "$value": "#0b0b0c",
+        "$description": "Terminal mock in the preview card (hard-coded in CSS)"
+      },
+      "text": {
+        "$value": "#d9d9dd"
+      },
+      "dim": {
+        "$value": "#8e8e95"
+      }
+    }
+  },
+  "gradient": {
+    "$type": "gradient",
+    "sheen": {
+      "$value": [
+        {
+          "color": "#ffffff0d",
+          "position": 0
+        },
+        {
+          "color": "#ffffff00",
+          "position": 1
+        }
+      ],
+      "$description": "CSS: --raise-sheen. Light from above on raised controls, layered over color.sheet"
+    },
+    "cta-sheen": {
+      "$value": [
+        {
+          "color": "#ffffff24",
+          "position": 0
+        },
+        {
+          "color": "#ffffff00",
+          "position": 0.55
+        }
+      ],
+      "$description": "Top highlight on the primary button"
+    },
+    "selected-sheen": {
+      "$value": [
+        {
+          "color": "#ffffff1a",
+          "position": 0
+        },
+        {
+          "color": "#ffffff00",
+          "position": 0.6
+        }
+      ],
+      "$description": "Top highlight on a selected topic chip"
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "sheet": {
+      "$value": [
+        {
+          "color": "#1f1f23",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px",
+          "inset": false
+        },
+        {
+          "color": "#000000b3",
+          "offsetX": "0px",
+          "offsetY": "30px",
+          "blur": "60px",
+          "spread": "-30px",
+          "inset": false
+        }
+      ],
+      "$description": "CSS: --sheet-shadow. The page on the canvas"
+    },
+    "elevated": {
+      "$value": [
+        {
+          "color": "#26262b",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px",
+          "inset": false
+        },
+        {
+          "color": "#000000b3",
+          "offsetX": "0px",
+          "offsetY": "20px",
+          "blur": "44px",
+          "spread": "-16px",
+          "inset": false
+        }
+      ],
+      "$description": "CSS: --shadow. Cursor preview card"
+    },
+    "raised": {
+      "$value": [
+        {
+          "color": "#ffffff0f",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "{color.border.strong}",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px",
+          "inset": false
+        },
+        {
+          "color": "#00000080",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px",
+          "inset": false
+        },
+        {
+          "color": "#00000080",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "8px",
+          "spread": "-2px",
+          "inset": false
+        }
+      ],
+      "$description": "CSS: --raise-shadow. Secondary button, email pill, topic chip, current nav tab"
+    },
+    "raised-hover": {
+      "$value": [
+        {
+          "color": "#ffffff14",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "{color.border.strong-hover}",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px",
+          "inset": false
+        },
+        {
+          "color": "#00000080",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px",
+          "inset": false
+        },
+        {
+          "color": "#00000099",
+          "offsetX": "0px",
+          "offsetY": "5px",
+          "blur": "12px",
+          "spread": "-3px",
+          "inset": false
+        }
+      ],
+      "$description": "CSS: --raise-shadow-hover. Also the resting scroll pill"
+    },
+    "pressed": {
+      "$value": [
+        {
+          "color": "#00000080",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "3px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "{color.border.strong}",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px",
+          "inset": false
+        }
+      ],
+      "$description": "CSS: --press-shadow"
+    },
+    "raised-sm": {
+      "$value": [
+        {
+          "color": "#ffffff0a",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "{color.border.strong}",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px",
+          "inset": false
+        },
+        {
+          "color": "#00000066",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px",
+          "inset": false
+        }
+      ],
+      "$description": "CSS: --raise-shadow-sm. Stack chips: lit but not pressable"
+    },
+    "cta": {
+      "$value": [
+        {
+          "color": "#ffffff38",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#0000001f",
+          "offsetX": "0px",
+          "offsetY": "-1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "{color.cta.edge}",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px",
+          "inset": false
+        },
+        {
+          "color": "#0000001f",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px",
+          "inset": false
+        },
+        {
+          "color": "#f0703f8c",
+          "offsetX": "0px",
+          "offsetY": "4px",
+          "blur": "10px",
+          "spread": "-3px",
+          "inset": false
+        }
+      ],
+      "$description": "Primary button"
+    },
+    "cta-pressed": {
+      "$value": [
+        {
+          "color": "#00000038",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "3px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "{color.cta.edge-pressed}",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px",
+          "inset": false
+        }
+      ]
+    },
+    "selected": {
+      "$value": [
+        {
+          "color": "#ffffff24",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "{color.inverse.bg}",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px",
+          "inset": false
+        },
+        {
+          "color": "#00000024",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px",
+          "inset": false
+        },
+        {
+          "color": "#00000029",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "8px",
+          "spread": "-2px",
+          "inset": false
+        }
+      ],
+      "$description": "Selected topic chip"
+    },
+    "focus-ring": {
+      "$value": [
+        {
+          "color": "{color.accent.soft}",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "3px",
+          "inset": false
+        }
+      ],
+      "$description": "Focused textarea, together with border color.text.primary"
+    }
+  }
+}

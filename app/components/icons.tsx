@@ -1,0 +1,55 @@
+/**
+ * Every UI icon on the site comes from Pikaicons (free set). No other icon library.
+ * Add new ones by importing from @pikaicons/core-free and wrapping them here,
+ * so stroke width and sizing stay consistent.
+ */
+import { PikaIcon } from "@pikaicons/react";
+import {
+  ArrowRightIcon,
+  CopyCopiedIcon,
+  CopyIcon as PikaCopy,
+  GithubIcon as PikaGithub,
+  LinkedinIcon as PikaLinkedin,
+  MoonIcon as PikaMoon,
+  SunIcon as PikaSun,
+} from "@pikaicons/core-free";
+
+/**
+ * Pikaicons are drawn on a 24-unit grid, so a stroke shrinks with the icon. stroke() converts the
+ * width we want on screen into grid units: 1.5px beside regular (400) text, 2px beside medium (500).
+ */
+const GRID = 24;
+const stroke = (px: number, size: number) => (px * GRID) / size;
+
+/** Up-right arrow for outbound links. The free set has no diagonal arrow, so the right arrow is turned 45° in CSS (.arrow). */
+export function ArrowUpRight() {
+  return <PikaIcon icon={ArrowRightIcon} size={13} strokeWidth={stroke(2, 13)} className="arrow" />;
+}
+
+export function ArrowRight({ size = 15 }: { size?: number }) {
+  return <PikaIcon icon={ArrowRightIcon} size={size} strokeWidth={stroke(1.5, size)} className="arrow-right" />;
+}
+
+export function SunIcon() {
+  return <PikaIcon icon={PikaSun} size={20} strokeWidth={stroke(2, 20)} className="icon-sun" />;
+}
+
+export function MoonIcon() {
+  return <PikaIcon icon={PikaMoon} size={20} strokeWidth={stroke(2, 20)} className="icon-moon" />;
+}
+
+export function CopyIcon() {
+  return <PikaIcon icon={PikaCopy} size={18} strokeWidth={stroke(2, 18)} className="icon-copy" />;
+}
+
+export function CopiedIcon() {
+  return <PikaIcon icon={CopyCopiedIcon} size={18} strokeWidth={stroke(2, 18)} className="icon-copied" />;
+}
+
+export function GitHubIcon() {
+  return <PikaIcon icon={PikaGithub} size={20} strokeWidth={stroke(2, 20)} />;
+}
+
+export function LinkedInIcon() {
+  return <PikaIcon icon={PikaLinkedin} size={20} strokeWidth={stroke(2, 20)} />;
+}

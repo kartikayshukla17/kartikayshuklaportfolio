@@ -1,0 +1,96 @@
+import {
+  isRouteErrorResponse,
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+} from "react-router";
+
+import type { Route } from "./+types/root";
+import { DevAgentation } from "./components/DevAgentation";
+import "./app.css";
+
+export const links: Route.LinksFunction = () => [
+  { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+  { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+  { rel: "manifest", href: "/site.webmanifest" },
+  { rel: "preconnect", href: "https://fonts.googleapis.com" },
+  { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+  {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap",
+  },
+  { rel: "preload", as: "image", href: "/assets/kartikay-avatar.webp" },
+];
+
+/**
+ * Runs before first paint: picks the saved or system theme (no flash of the
+ * wrong ground) and arms the one-time hero entrance.
+ */
+const bootScript = `(function(){var d=document.documentElement;try{var s=localStorage.getItem("theme");var dark=s?s==="dark":matchMedia("(prefers-color-scheme: dark)").matches;d.dataset.theme=dark?"dark":"light"}catch(e){d.dataset.theme="light"}d.classList.add("m-enter");document.addEventListener("touchstart",function(){},{passive:true})})();`;
+
+export function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" data-theme="light" suppressHydrationWarning>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#f2f2f4" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
+        <Meta />
+        <Links />
+      </head>
+      <body>
+        {children}
+        {import.meta.env.DEV && <DevAgentation />}
+        <ScrollRestoration />
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+export default function App() {
+  return <Outlet />;
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  let heading = "Something broke";
+  let details = "The page hit an error. Reload it, or go back to the home page.";
+  let stack: string | undefined;
+
+  if (isRouteErrorResponse(error)) {
+    heading = error.status === 404 ? "Page not found" : `Error ${error.status}`;
+    details =
+      error.status === 404
+        ? "There’s nothing at this address. The portfolio lives on the home page."
+        : error.statusText || details;
+  } else if (import.meta.env.DEV && error instanceof Error) {
+    details = error.message;
+    stack = error.stack;
+  }
+
+  return (
+    <div className="page">
+      <main className="intro" id="top">
+        <h1>{heading}</h1>
+        <p className="prose" style={{ marginTop: 16 }}>
+          {details}
+        </p>
+        <p style={{ marginTop: 24 }}>
+          <a className="btn btn--primary" href="/">
+            Go to the home page
+          </a>
+        </p>
+        {stack && (
+          <pre style={{ marginTop: 32, overflowX: "auto", fontSize: 13 }}>
+            <code>{stack}</code>
+          </pre>
+        )}
+      </main>
+    </div>
+  );
+}

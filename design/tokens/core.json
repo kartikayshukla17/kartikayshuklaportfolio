@@ -1,0 +1,256 @@
+{
+  "$description": "Theme-independent tokens for kartikay-portfolio, taken from app/app.css. W3C DTCG format. Pair with light.json or dark.json.",
+
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "sans": { "$value": ["Figtree", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"], "$description": "CSS: --sans. Loaded from Google Fonts, weights 400–700." },
+      "mono": { "$value": ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"], "$description": "CSS: --mono. Terminal mock only, system font." }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": { "$value": 400 },
+      "medium": { "$value": 500, "$description": "Labels, nav, buttons, display heading, inline links" },
+      "semibold": { "$value": 600, "$description": "Product and archive names, journey titles" }
+    },
+    "size": {
+      "$type": "dimension",
+      "caption": { "$value": "12px", "$description": "0.75rem. Tooltips" },
+      "label": { "$value": "13px", "$description": "0.8125rem. Section labels, metadata, dates, footer, code" },
+      "small": { "$value": "14px", "$description": "0.875rem. Nav, buttons, chips, status, form labels" },
+      "body-sm": { "$value": "16px", "$description": "1rem. Journey copy, textarea, wrapped product descriptions" },
+      "body": { "$value": "17px", "$description": "1.0625rem. Base body size" },
+      "letter-min": { "$value": "19px", "$description": "Contact letter, fluid: clamp(1.1875rem, 1.2vw + 0.875rem, 1.4375rem)" },
+      "letter-max": { "$value": "23px" },
+      "display-min": { "$value": "27px", "$description": "Intro h1, fluid: clamp(1.6875rem, 2.2vw + 1.125rem, 2.125rem)" },
+      "display-max": { "$value": "34px" }
+    },
+    "line-height": {
+      "$type": "number",
+      "none": { "$value": 1, "$description": "Buttons, pill, icon tiles" },
+      "heading": { "$value": 1.2 },
+      "field": { "$value": 1.3, "$description": "Inline letter inputs" },
+      "tooltip": { "$value": 1.35 },
+      "label": { "$value": 1.4 },
+      "snug": { "$value": 1.5 },
+      "body": { "$value": 1.6 },
+      "code": { "$value": 1.65 },
+      "letter": { "$value": 2 }
+    },
+    "letter-spacing": {
+      "$type": "dimension",
+      "normal": { "$value": "0em" },
+      "display": { "$value": "-0.02em" }
+    }
+  },
+
+  "typography": {
+    "$type": "typography",
+    "display": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.display-max}", "fontWeight": "{font.weight.medium}", "letterSpacing": "{font.letter-spacing.display}", "lineHeight": "{font.line-height.heading}" },
+      "$description": "Intro h1. Fluid 27→34px. text-wrap: balance"
+    },
+    "body": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.body}", "fontWeight": "{font.weight.regular}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.body}" },
+      "$description": "Prose. Measure capped at 33em, text-wrap: pretty"
+    },
+    "body-sm": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.body-sm}", "fontWeight": "{font.weight.regular}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.body}" }
+    },
+    "title": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.body}", "fontWeight": "{font.weight.semibold}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.snug}" },
+      "$description": "Product names, archive names, journey h3"
+    },
+    "card-title": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.body-sm}", "fontWeight": "{font.weight.semibold}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.label}" },
+      "$description": "Cursor preview card title"
+    },
+    "letter": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.letter-max}", "fontWeight": "{font.weight.regular}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.letter}" },
+      "$description": "Contact letter. Fluid 19→23px"
+    },
+    "control": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.small}", "fontWeight": "{font.weight.medium}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.none}" },
+      "$description": "Buttons, nav links, email pill, scroll pill"
+    },
+    "chip": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.small}", "fontWeight": "{font.weight.regular}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.label}" },
+      "$description": "Stack chips. Topic chips use medium weight at line-height 1.2"
+    },
+    "label": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.label}", "fontWeight": "{font.weight.medium}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.label}" },
+      "$description": "Section labels, dates, metadata, footer. Always color.text.muted"
+    },
+    "tooltip": {
+      "$value": { "fontFamily": "{font.family.sans}", "fontSize": "{font.size.caption}", "fontWeight": "{font.weight.medium}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.tooltip}" }
+    },
+    "code": {
+      "$value": { "fontFamily": "{font.family.mono}", "fontSize": "{font.size.label}", "fontWeight": "{font.weight.regular}", "letterSpacing": "{font.letter-spacing.normal}", "lineHeight": "{font.line-height.code}" }
+    }
+  },
+
+  "space": {
+    "$type": "dimension",
+    "$description": "Every spacing value in use. Names are pixel values.",
+    "2": { "$value": "2px" },
+    "4": { "$value": "4px" },
+    "6": { "$value": "6px" },
+    "8": { "$value": "8px" },
+    "10": { "$value": "10px" },
+    "12": { "$value": "12px" },
+    "14": { "$value": "14px" },
+    "16": { "$value": "16px" },
+    "20": { "$value": "20px" },
+    "24": { "$value": "24px" },
+    "28": { "$value": "28px" },
+    "32": { "$value": "32px" },
+    "40": { "$value": "40px" },
+    "48": { "$value": "48px" },
+    "56": { "$value": "56px" },
+    "64": { "$value": "64px" },
+    "72": { "$value": "72px" }
+  },
+
+  "layout": {
+    "$type": "dimension",
+    "column": { "$value": "640px", "$description": "CSS: --col. Reading column" },
+    "sheet-max": { "$value": "768px", "$description": "column + 2 × 64px padding" },
+    "gutter-mobile": { "$value": "24px", "$description": "CSS: --side" },
+    "gutter-desktop": { "$value": "64px" },
+    "sheet-inset-mobile": { "$value": "8px", "$description": "Canvas visible around the sheet" },
+    "sheet-inset-desktop": { "$value": "40px" },
+    "section-gap": { "$value": "72px", "$description": "Dots divider margin; 56px below 640px" },
+    "section-gap-mobile": { "$value": "56px" },
+    "row-bleed": { "$value": "12px", "$description": "Hover rows extend this far past the column" },
+    "pill-room": { "$value": "72px", "$description": "CSS: --pill-room. 60px below 768px" },
+    "pill-room-mobile": { "$value": "60px" }
+  },
+
+  "size": {
+    "$type": "dimension",
+    "control": { "$value": "36px", "$description": "CSS: --btn-h. 40px on coarse pointers" },
+    "control-touch": { "$value": "40px" },
+    "chip": { "$value": "30px", "$description": "CSS: --chip-h. 36px on coarse pointers" },
+    "chip-touch": { "$value": "36px" },
+    "hit-target": { "$value": "44px", "$description": "Minimum tap area; small controls grow an invisible ring to reach it" },
+    "row-product": { "$value": "56px" },
+    "row-archive": { "$value": "48px" },
+    "avatar": { "$value": "48px" },
+    "product-icon": { "$value": "34px" },
+    "chip-icon": { "$value": "16px" },
+    "dot": { "$value": "7px" },
+    "preview-card": { "$value": "300px" },
+    "pill": { "$value": "36px", "$description": "32px below 768px" },
+    "pill-mobile": { "$value": "32px" }
+  },
+
+  "radius": {
+    "$type": "dimension",
+    "xs": { "$value": "4px", "$description": "Focused inline letter input" },
+    "focus": { "$value": "6px", "$description": "Default :focus-visible outline" },
+    "sm": { "$value": "8px", "$description": "Stack chips, topic chips, tooltips (hard-coded in CSS today)" },
+    "control": { "$value": "10px", "$description": "CSS: --r-btn, --r-sm. Buttons, nav tabs, icon buttons, product icons" },
+    "md": { "$value": "14px", "$description": "CSS: --r-md. Hover rows, textarea" },
+    "lg": { "$value": "18px", "$description": "CSS: --r-lg. Cursor preview card" },
+    "sheet-mobile": { "$value": "24px" },
+    "sheet": { "$value": "32px", "$description": "CSS: --r-sheet. 768px and up" },
+    "pill": { "$value": "999px", "$description": "Scroll pill, skip link" },
+    "circle": { "$value": "50%", "$description": "Avatar, dots" }
+  },
+
+  "border-width": {
+    "$type": "dimension",
+    "hairline": { "$value": "1px" },
+    "field": { "$value": "2px", "$description": "Underline on inline letter inputs (dashed when empty, solid when filled)" },
+    "focus": { "$value": "2px" },
+    "focus-offset": { "$value": "2px" },
+    "focus-ring": { "$value": "3px", "$description": "Soft accent ring around the focused textarea" }
+  },
+
+  "duration": {
+    "$type": "duration",
+    "instant": { "$value": "0ms", "$description": "Tooltip that opens right after another closed" },
+    "hover-snap": { "$value": "70ms", "$description": "Nav and theme toggle hover-in" },
+    "press": { "$value": "90ms", "$description": "CSS: --m-press. :active scale" },
+    "tooltip-out": { "$value": "100ms" },
+    "out": { "$value": "120ms", "$description": "CSS: --m-out. Returning to rest" },
+    "tooltip-in": { "$value": "125ms" },
+    "field": { "$value": "140ms", "$description": "Input border and focus ring" },
+    "in": { "$value": "150ms", "$description": "CSS: --m-in. Hover-in, chip lift, pill exit" },
+    "preview-fade": { "$value": "160ms" },
+    "pill": { "$value": "200ms", "$description": "Pill enter and label swap" },
+    "preview-scale": { "$value": "220ms" },
+    "role-out": { "$value": "240ms" },
+    "swap": { "$value": "300ms", "$description": "Icon cross-fades (copy/tick, sun/moon); entrance fade-up" },
+    "pill-idle": { "$value": "320ms", "$description": "Mobile pill fading after scrolling stops" },
+    "role-width": { "$value": "460ms" },
+    "role-in": { "$value": "560ms" },
+    "hero": { "$value": "700ms", "$description": "h1 line rise on load" }
+  },
+
+  "delay": {
+    "$type": "duration",
+    "role-in-stagger": { "$value": "22ms", "$description": "Per letter, incoming role word" },
+    "role-out-stagger": { "$value": "12ms", "$description": "Per letter, outgoing role word" },
+    "entrance-step": { "$value": "100ms", "$description": "Gap between heading, prose and actions on load (prose at 300ms, actions at 400ms)" },
+    "chip-ripple-max": { "$value": "90ms", "$description": "Stack hover fade spreads 0–90ms by distance from the pointer" }
+  },
+
+  "easing": {
+    "$type": "cubicBezier",
+    "standard": { "$value": [0.2, 0.8, 0.2, 1], "$description": "CSS: --ease. Most state changes" },
+    "enter": { "$value": [0.22, 1, 0.36, 1], "$description": "CSS: --ease-enter. Hero rise, preview card scale" },
+    "out": { "$value": [0.23, 1, 0.32, 1], "$description": "CSS: --ease-out. Chips, tooltips, pill, role words" },
+    "swap": { "$value": [0.2, 0, 0, 1], "$description": "CSS: --ease-swap. Icon cross-fades" }
+  },
+
+  "transition": {
+    "$type": "transition",
+    "hover-in": { "$value": { "duration": "{duration.in}", "delay": "0ms", "timingFunction": "{easing.standard}" } },
+    "hover-out": { "$value": { "duration": "{duration.out}", "delay": "0ms", "timingFunction": "{easing.standard}" } },
+    "press": { "$value": { "duration": "{duration.press}", "delay": "0ms", "timingFunction": "{easing.standard}" } },
+    "icon-swap": { "$value": { "duration": "{duration.swap}", "delay": "0ms", "timingFunction": "{easing.swap}" } }
+  },
+
+  "motion": {
+    "$type": "number",
+    "press-scale": { "$value": 0.96, "$description": "Buttons, nav links, chips, icon buttons on :active" },
+    "hover-scale": { "$value": 1.04, "$description": "Avatar" },
+    "chip-icon-scale": { "$value": 1.08 },
+    "tooltip-from-scale": { "$value": 0.97 },
+    "preview-from-scale": { "$value": 0.96 },
+    "swap-from-scale": { "$value": 0.25, "$description": "Icon swap starts at this scale, blurred" },
+    "nudge": { "$value": 3, "$description": "px an arrow moves on hover" },
+    "chip-lift": { "$value": 2, "$description": "px a hovered stack chip rises" }
+  },
+
+  "blur": {
+    "$type": "dimension",
+    "swap": { "$value": "4px", "$description": "Icon swaps and entrance fade-up" }
+  },
+
+  "opacity": {
+    "$type": "number",
+    "dimmed": { "$value": 0.4, "$description": "Stack chips not related to the hovered one" },
+    "disabled": { "$value": 0.6 },
+    "progress-track": { "$value": 0.16 }
+  },
+
+  "breakpoint": {
+    "$type": "dimension",
+    "phone-max": { "$value": "479px", "$description": "Nav wraps, rows stack, buttons go full width" },
+    "small-max": { "$value": "639px", "$description": "Smaller section gaps" },
+    "tablet-max": { "$value": "767px", "$description": "Mobile sheet and pill" },
+    "desktop-min": { "$value": "768px" },
+    "work-container-max": { "$value": "663px", "$description": "Container query: product description wraps under the name" }
+  },
+
+  "z-index": {
+    "$type": "number",
+    "canvas": { "$value": -1 },
+    "tooltip": { "$value": 20 },
+    "pill": { "$value": 30 },
+    "preview": { "$value": 40 },
+    "skip-link": { "$value": 50 }
+  }
+}

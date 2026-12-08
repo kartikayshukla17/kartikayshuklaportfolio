@@ -1,0 +1,1166 @@
+/* Kartikay Shukla, portfolio (React Router app)
+   Direction: DESIGN (1).md (single centred column, geometric sans, cursor-led motion)
+   Rules: tasteskill copy, hover and access rules. */
+
+/* ---------- Tokens ----------
+   From the reference in DESIGN (1).md (white sheet on a grey canvas, orange call to action),
+   sampled from the screenshot. Dark theme derived from it. */
+:root {
+  --pill-room: 72px;         /* scroll pill height + its gap to the screen edge + breathing room */
+  --canvas: #f2f2f4;         /* page around the sheet */
+  --canvas-image: url("/bg/day.webp");
+  --canvas-pos: center;
+  --bg: #ffffff;             /* the sheet */
+  --surface: #f8f8f8;        /* hovered rows, tiles, folder grey */
+  --card: #ffffff;
+  --ink: #18191b;            /* 17.6:1 */
+  --ink-2: #3a3b3e;          /* reading text, 11:1 */
+  --muted: #6b6b70;          /* labels, dates, 5.3:1 */
+  --faint: #9a9a9a;          /* decoration only, never text */
+  --line: #ececee;
+  --line-strong: #d9d9dd;
+  --focus: #18191b;
+  --error: #d1242f;
+  --accent: #eb5d31;         /* the reference orange: marks, caret, underline of filled fields */
+  --accent-soft: rgba(235, 93, 49, 0.14);
+  --cta-bg: #cc4a21;         /* the orange a step deeper, so white labels pass 4.5:1 */
+  --cta-bg-hover: #b8401b;
+  --cta-ink: #ffffff;
+  --dot-1: #d9d9dd;
+  --dot-2: #d9d9dd;
+  --dot-3: #d9d9dd;
+  --btn-bg: #18191b;         /* ink fills: chosen topic chip, skip link */
+  --btn-bg-hover: #2c2d30;
+  --btn-ink: #ffffff;
+  --sheet-shadow: 0 1px 2px rgba(24, 25, 27, 0.04), 0 30px 60px -30px rgba(24, 25, 27, 0.14);
+  --image-outline: oklch(0 0 0 / 0.1);
+  --shadow: 0 1px 2px rgba(24, 25, 27, 0.06), 0 18px 40px -16px rgba(24, 25, 27, 0.22);
+
+  --tone-amber-bg: #f8f8f8; --tone-amber-fg: #18191b;
+  --tone-green-bg: #f8f8f8; --tone-green-fg: #18191b;
+  --tone-rust-bg: #f8f8f8;  --tone-rust-fg: #18191b;
+
+  --sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* code only (the terminal mock): the platform’s own monospace, nothing to download */
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-enter: cubic-bezier(.22, 1, .36, 1);
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --m-press: 90ms;
+  --ease-swap: cubic-bezier(0.2, 0, 0, 1); /* icon swaps */
+
+  --col: 640px;
+  --side: 24px;
+  --r-sm: 10px;
+  --r-btn: 10px;
+
+  /* raised controls: light from above, a 1px edge, a short contact shadow and a softer ambient one */
+  --raise-sheen: linear-gradient(180deg, rgb(255 255 255 / 0) 0%, rgb(24 25 27 / 0.03) 100%);
+  --raise-shadow:
+    inset 0 -1px 0 rgb(24 25 27 / 0.05),
+    0 0 0 1px var(--line-strong),
+    0 1px 2px rgb(24 25 27 / 0.07),
+    0 3px 8px -2px rgb(24 25 27 / 0.08);
+  --raise-shadow-hover:
+    inset 0 -1px 0 rgb(24 25 27 / 0.05),
+    0 0 0 1px color-mix(in oklab, var(--line-strong), var(--ink) 25%),
+    0 1px 2px rgb(24 25 27 / 0.08),
+    0 5px 12px -3px rgb(24 25 27 / 0.12);
+  --press-shadow:
+    inset 0 1px 2px rgb(24 25 27 / 0.12),
+    0 0 0 1px var(--line-strong);
+  /* the same light, quieter: for labels that should not look pressable */
+  --raise-shadow-sm:
+    0 0 0 1px var(--line),
+    0 1px 2px rgb(24 25 27 / 0.06);
+  --btn-h: 36px;
+  --chip-h: 30px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-sheet: 32px;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --canvas: #0b0b0c;
+  --canvas-image: url("/bg/night.webp");
+  --canvas-pos: center;
+  --bg: #141416;
+  --surface: #1c1c1f;
+  --card: #1c1c1f;
+  --ink: #f2f2f3;
+  --ink-2: #c6c6cb;
+  --muted: #8e8e95;
+  --faint: #5c5c62;
+  --line: #242428;
+  --line-strong: #34343a;
+  --focus: #f2f2f3;
+  --error: #ff7b72;
+  --accent: #f0703f;
+  --accent-soft: rgba(240, 112, 63, 0.18);
+  --cta-bg: #f0703f;         /* dark label on it: 6.2:1 */
+  --cta-bg-hover: #f4865a;
+  --cta-ink: #141416;
+  --dot-1: #34343a;
+  --dot-2: #34343a;
+  --dot-3: #34343a;
+  --btn-bg: #f2f2f3;
+  --btn-bg-hover: #dcdce0;
+  --btn-ink: #141416;
+  --sheet-shadow: 0 0 0 1px #1f1f23, 0 30px 60px -30px rgba(0, 0, 0, 0.7);
+  --image-outline: oklch(1 0 0 / 0.1);
+  --shadow: 0 0 0 1px #26262b, 0 20px 44px -16px rgba(0, 0, 0, 0.7);
+
+  --tone-amber-bg: #1c1c1f; --tone-amber-fg: #f2f2f3;
+  --tone-green-bg: #1c1c1f; --tone-green-fg: #f2f2f3;
+  --tone-rust-bg: #1c1c1f;  --tone-rust-fg: #f2f2f3;
+
+  --raise-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.05) 0%, rgb(255 255 255 / 0) 100%);
+  --raise-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 0 0 1px var(--line-strong),
+    0 1px 2px rgb(0 0 0 / 0.5),
+    0 3px 8px -2px rgb(0 0 0 / 0.5);
+  --raise-shadow-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 0 0 1px color-mix(in oklab, var(--line-strong), var(--ink) 20%),
+    0 1px 2px rgb(0 0 0 / 0.5),
+    0 5px 12px -3px rgb(0 0 0 / 0.6);
+  --press-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.5),
+    0 0 0 1px var(--line-strong);
+  --raise-shadow-sm:
+    inset 0 1px 0 rgb(255 255 255 / 0.04),
+    0 0 0 1px var(--line-strong),
+    0 1px 2px rgb(0 0 0 / 0.4);
+
+  color-scheme: dark;
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 24px;
+  /* the scroll pill floats at the bottom: focus and anchors stop above it (WCAG 2.4.11) */
+  scroll-padding-bottom: calc(var(--pill-room) + env(safe-area-inset-bottom));
+}
+body {
+  /* viewport-fit=cover lets the canvas run under a notch; the sheet and its text stay clear of it */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* room past the sheet so the pill never covers the footer at full scroll */
+  padding-bottom: calc(var(--pill-room) - 8px + env(safe-area-inset-bottom));
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+/* The valley behind the sheet: the same scene by day and by night (public/bg/day.webp, night.webp).
+   A fixed layer rather than background-attachment: fixed, which iOS ignores. The grain tile sits on top. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--canvas);
+  background-image: url("/bg/grain.png"), var(--canvas-image);
+  background-position: 0 0, var(--canvas-pos);
+  background-size: 120px, cover;
+  background-repeat: repeat, no-repeat;
+  pointer-events: none;
+}
+@media (forced-colors: active) { body::before { display: none; } }
+
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+button, input, textarea { font: inherit; color: inherit; }
+p { margin: 0; }
+h1, h2, h3 { margin: 0; font-weight: inherit; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+::selection { background: var(--accent-soft); color: var(--ink); }
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -100px;
+  z-index: 50;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--btn-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.skip-link:focus { top: 16px; }
+
+/* ---------- The sheet: one white page on the grey canvas ---------- */
+.page {
+  width: calc(100% - 16px);
+  max-width: calc(var(--col) + 2 * 64px);
+  margin: 8px auto;
+  padding: 32px var(--side) 0;
+  border-radius: 24px;
+  background: var(--bg);
+  box-shadow: var(--sheet-shadow);
+}
+@media (min-width: 768px) {
+  .page {
+    width: calc(100% - 64px);
+    margin: 40px auto;
+    padding: 48px 64px 0;
+    border-radius: var(--r-sheet);
+  }
+}
+
+/* ---------- Masthead ---------- */
+.masthead__top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.avatar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: hidden;
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+  transition: transform var(--m-in) var(--ease);
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.nav {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.nav a {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+  transition: color var(--m-out) var(--ease);
+}
+/* Hover: a flat grey fill. Current section: a raised tab, like the chosen segment of a segmented control */
+.nav a::after {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: var(--r-btn);
+  background-color: var(--canvas);
+  opacity: 0;
+  transition: opacity var(--m-out) var(--ease), background-color var(--m-out) var(--ease), box-shadow var(--m-out) var(--ease);
+}
+:root[data-theme="dark"] .nav a::after { background-color: var(--surface); }
+.nav a { transition-property: color, transform; }
+.nav a:active { transform: scale(0.96); transition-duration: var(--m-press); }
+.nav a[aria-current] { color: var(--ink); }
+.nav a[aria-current]::after {
+  opacity: 1;
+  background-color: var(--bg);
+  background-image: var(--raise-sheen);
+  box-shadow: var(--raise-shadow);
+}
+
+.theme-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--btn-h);
+  height: var(--btn-h);
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--m-out) var(--ease), background-color var(--m-out) var(--ease);
+}
+.theme-tip { flex: none; margin-right: -8px; }
+/* sun and moon share one cell and cross-fade like the copy icon */
+.theme-toggle svg {
+  grid-area: 1 / 1;
+  transition: opacity 300ms var(--ease-swap), transform 300ms var(--ease-swap), filter 300ms var(--ease-swap);
+}
+.theme-toggle .icon-moon,
+:root[data-theme="dark"] .theme-toggle .icon-sun { opacity: 0; transform: scale(0.25); filter: blur(4px); }
+:root[data-theme="dark"] .theme-toggle .icon-moon { opacity: 1; transform: none; filter: none; }
+/* Theme flips land in one frame (see ThemeToggle)… */
+html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }
+/* …except the toggle’s own icon, the one thing that should visibly change */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-switching .theme-toggle svg { transition: opacity 300ms var(--ease-swap), transform 300ms var(--ease-swap), filter 300ms var(--ease-swap) !important; }
+}
+
+@media (max-width: 479px) {
+  .masthead__top { flex-wrap: wrap; row-gap: 12px; }
+  /* Row 2 spans the column: the outer links' 14px padding hangs past both edges, so
+     "Work" sits under the avatar and "Contact" ends under the toggle's icon */
+  .nav {
+    order: 3;
+    flex: none;
+    width: calc(100% + 28px);
+    margin-inline: -14px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .theme-tip { margin-inline-start: auto; }
+}
+
+/* ---------- Intro ---------- */
+.intro { padding-top: 48px; }
+@media (min-width: 768px) { .intro { padding-top: 64px; } }
+
+.intro h1 {
+  font-size: clamp(1.6875rem, 2.2vw + 1.125rem, 2.125rem);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.h1-mask { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.h1-line { display: block; }
+.intro h1 .h1-role { color: var(--muted); white-space: nowrap; }
+
+/* Rotating role: one word flips at a time. Each slot is a window the height of the line:
+   the old word rolls up and out of it, the new one rolls up from below, letter by letter,
+   so the two never share the same space. The window's width eases between the words. */
+.role__slot {
+  display: inline-block;
+  position: relative;
+  white-space: nowrap;
+  /* clip to the line box (it already holds ascenders and descenders); a hair of room for side bearings */
+  clip-path: inset(0 -0.04em);
+  transition: width 460ms var(--ease-out);
+}
+.role__word { display: inline-block; }
+.role__word--out { position: absolute; left: 0; top: 0; }
+.role__char { display: inline-block; }
+
+@keyframes role-in { from { transform: translateY(1.3em); opacity: 0; } }
+@keyframes role-out { to { transform: translateY(-1.3em); opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .role__word--in .role__char {
+    animation: role-in 560ms var(--ease-out) both;
+    animation-delay: calc(var(--i) * 22ms);
+  }
+  .role__word--out .role__char {
+    animation: role-out 240ms var(--ease-out) both;
+    animation-delay: calc(var(--i) * 12ms);
+  }
+}
+
+.intro .prose { margin-top: 28px; }
+
+.prose { color: var(--ink-2); }
+/* cap the measure near 73 characters; the column itself runs to ~85 */
+.prose p { max-width: 33em; text-wrap: pretty; }
+.prose p + p { margin-top: 1.1em; }
+
+/* Inline links: same face as the text, a step heavier; hairline at rest, ink line draws on hover */
+.ilink {
+  font-weight: 500;
+  color: var(--ink);
+  background-image:
+    linear-gradient(currentColor, currentColor),
+    linear-gradient(var(--line-strong), var(--line-strong));
+  background-size: 0% 1px, 100% 1px;
+  background-position: left bottom, left bottom;
+  background-repeat: no-repeat;
+  padding-bottom: 2px;
+  transition: background-size var(--m-out) var(--ease);
+}
+.journey .ilink { font-weight: inherit; }
+
+/* ---------- Dots divider ---------- */
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 72px 0;
+}
+.dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot-1);
+}
+.dots span:nth-child(2) { background: var(--dot-2); }
+.dots span:nth-child(3) { background: var(--dot-3); }
+@media (max-width: 639px) { .dots { margin: 56px 0; } }
+
+/* ---------- Section labels ---------- */
+/* labels and metadata share one role: Figtree 13px / 500, muted */
+.label {
+  margin-bottom: 20px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.label--sub { margin-top: 48px; }
+
+/* ---------- Products ---------- */
+.work { display: grid; gap: 2px; margin: 0 -12px; container: work / inline-size; }
+.work__row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  transition: background-color var(--m-out) var(--ease);
+}
+.work__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-fg);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* a product’s own mark fills the tile; the faint inset outline keeps dark marks from melting into a dark page */
+.work__icon:has(img) { overflow: hidden; background: none; box-shadow: none; outline: 1px solid var(--image-outline); outline-offset: -1px; }
+.work__icon img { display: block; width: 100%; height: 100%; }
+.work__icon[data-tone="green"] { background: var(--tone-green-bg); color: var(--tone-green-fg); }
+.work__icon[data-tone="rust"] { background: var(--tone-rust-bg); color: var(--tone-rust-fg); }
+
+.work__text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.work__name { font-weight: 600; color: var(--ink); }
+.work__sep { margin: 0 10px; color: var(--line-strong); }
+.work__desc { color: var(--ink-2); }
+
+.work__meta,
+.index__meta,
+.journey__year {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.work__meta { display: inline-flex; align-items: center; gap: 6px; }
+/* Pika's right arrow, turned to point up and right for outbound links */
+.arrow {
+  flex: none;
+  transform: rotate(-45deg);
+  transition: transform var(--m-out) var(--ease);
+}
+
+/* One line per product needs the full 640px column (the list is 664px with its bleed).
+   Anything narrower, from a tablet to 200% zoom, puts the description under the name
+   instead of cutting it off. */
+@container work (max-width: 663px) {
+  .work__row { align-items: start; }
+  .work__text { white-space: normal; }
+  .work__name, .work__desc { display: block; }
+  .work__name { line-height: 1.4; }
+  .work__desc { font-size: 1rem; line-height: 1.5; margin-top: 2px; text-wrap: pretty; }
+  .work__sep { display: none; }
+  .work__meta { padding-top: 4px; }
+}
+
+/* ---------- Archive index ---------- */
+.index { margin: 0 -12px; }
+.index__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  transition: background-color var(--m-out) var(--ease);
+}
+.index__name { font-weight: 600; color: var(--ink); }
+@media (max-width: 479px) {
+  .index__row { flex-direction: column; gap: 2px; }
+  .index__meta { white-space: normal; }
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 12px;
+  font-size: 1rem;
+  color: var(--muted);
+  transition: color var(--m-out) var(--ease);
+}
+.more .arrow-right { flex: none; transition: transform var(--m-out) var(--ease); }
+
+/* ---------- Journey ---------- */
+.journey { display: grid; gap: 28px; }
+.journey__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.journey h3 { font-size: 1.0625rem; font-weight: 600; line-height: 1.5; color: var(--ink); }
+.journey p { margin-top: 4px; font-size: 1rem; line-height: 1.6; color: var(--ink-2); max-width: 33em; text-wrap: pretty; }
+
+/* ---------- Stack ---------- */
+.stack { display: grid; gap: 20px; margin: 0; }
+.stack__group {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.stack dt {
+  padding-top: 7px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.stack dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 10px;
+  border-radius: 8px;
+  background-color: var(--bg);
+  background-image: var(--raise-sheen);
+  box-shadow: var(--raise-shadow-sm);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--ink);
+  /* Stack hover: no delay on the way back, so leaving restores every chip at once */
+  transition: opacity 150ms var(--ease-out), translate 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+.chip img { width: 16px; height: 16px; object-fit: contain; transition: scale 150ms var(--ease-out); }
+/* Hover a tool (Stack.tsx): it lifts, the tools it shipped with stay lit,
+   the rest fade back in a ripple from the pointer (--d, 0–90ms by distance). */
+.chip[data-s="lead"] { box-shadow: var(--raise-shadow-hover); }
+.chip[data-s="dim"] { opacity: 0.4; transition-delay: var(--d, 0ms); }
+.chip[data-s="related"] { transition-delay: var(--d, 0ms); }
+@media (prefers-reduced-motion: no-preference) {
+  .chip[data-s="lead"] { translate: 0 -2px; }
+  .chip[data-s="lead"] img { scale: 1.08; }
+}
+.stack__note {
+  min-height: 1lh; /* the text swaps on every hover; the line never collapses */
+  margin: 16px 0 0 112px; /* under the chips, past the group labels */
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.stack__note-name { color: var(--ink); font-weight: 500; }
+/* Hover is the only way in, so the note only exists where hover does */
+@media not ((hover: hover) and (pointer: fine)) { .stack__note { display: none; } }
+:root[data-theme="dark"] .mono-icon { filter: invert(1) hue-rotate(180deg); }
+@media (max-width: 479px) {
+  .stack__group { grid-template-columns: 1fr; gap: 8px; }
+  .stack dt { padding-top: 0; }
+  .stack__note { margin-left: 0; }
+}
+
+/* ---------- Contact letter ---------- */
+.letter {
+  font-size: clamp(1.1875rem, 1.2vw + 0.875rem, 1.4375rem);
+  line-height: 2;
+  color: var(--ink-2);
+}
+.letter__line { margin: 0; }
+.letter__line label,
+#topic-label { color: var(--ink-2); }
+.grow {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+}
+.grow input {
+  width: 9ch;
+  min-width: 6ch;
+  max-width: 100%;
+  margin: 0 0.1em;
+  padding: 0 0.15em;
+  border: 0;
+  border-bottom: 2px dashed var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  line-height: 1.3;
+  outline: none;
+  caret-color: var(--accent);
+  transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
+}
+.grow input::placeholder { color: var(--muted); opacity: 1; }
+.grow input:focus,
+.grow input:not(:placeholder-shown) { border-bottom-style: solid; border-bottom-color: var(--accent); }
+.grow input:focus-visible { background: var(--accent-soft); outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+.grow input[aria-invalid="true"] { border-bottom: 2px solid var(--error); }
+/* fixed, so a long placeholder measured off to the side never widens the page */
+.grow__mirror {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.letter__topics { display: block; }
+.topic {
+  position: relative;
+  display: inline-flex;
+  margin: 3px 2px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.topic input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.topic span {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--chip-h);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--bg);
+  background-image: var(--raise-sheen);
+  box-shadow: var(--raise-shadow);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink-2);
+  transition: background-color var(--m-out) var(--ease), color var(--m-out) var(--ease), box-shadow var(--m-out) var(--ease), transform var(--m-out) var(--ease);
+}
+.topic:active span { transform: scale(0.96); transition-duration: var(--m-press); }
+.topic input:checked + span {
+  background-color: var(--btn-bg);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.1) 0%, rgb(255 255 255 / 0) 60%);
+  color: var(--btn-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 0 0 1px var(--btn-bg),
+    0 1px 2px rgb(0 0 0 / 0.14),
+    0 3px 8px -2px rgb(0 0 0 / 0.16);
+}
+.topic input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.letter__details { margin-top: 24px; }
+.letter__details label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.letter__details textarea {
+  display: block;
+  width: 100%;
+  /* three lines to start, growing with what is typed up to ten (26px = padding + border) */
+  field-sizing: content;
+  min-height: calc(3lh + 26px);
+  max-height: calc(10lh + 26px);
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink);
+  resize: vertical;
+  outline: none;
+  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+.letter__details textarea::placeholder { color: var(--muted); opacity: 1; }
+.letter__details textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+.letter__details textarea[aria-invalid="true"] { border-color: var(--error); }
+
+.botcheck { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
+.letter__error:empty { display: none; }
+.letter__error {
+  margin-top: 16px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--error);
+}
+.letter__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 20px;
+}
+.letter__status { font-size: 0.875rem; line-height: 1.5; color: var(--muted); max-width: 40ch; text-wrap: pretty; }
+.letter[data-sent] .letter__status { color: var(--ink); }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--btn-h);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-btn);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform var(--m-out) var(--ease),
+    background-color var(--m-out) var(--ease),
+    box-shadow var(--m-out) var(--ease);
+}
+/* a 1px edge drawn as a shadow, a top highlight, and a short drop: crisp, not floaty */
+.btn--primary {
+  background-color: var(--cta-bg);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, rgb(255 255 255 / 0) 55%);
+  color: var(--cta-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    inset 0 -1px 0 rgb(0 0 0 / 0.12),
+    0 0 0 1px color-mix(in oklab, var(--cta-bg), black 12%),
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 4px 10px -3px color-mix(in oklab, var(--cta-bg), transparent 45%);
+}
+/* room for the pixel ripple: kept inside the button, painted behind the label */
+.btn--primary { position: relative; isolation: isolate; overflow: hidden; }
+.pixel-ripple {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.btn--primary:not(:disabled):active {
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.22),
+    0 0 0 1px color-mix(in oklab, var(--cta-bg), black 16%);
+}
+.btn--secondary {
+  background-color: var(--bg);
+  background-image: var(--raise-sheen);
+  color: var(--ink);
+  box-shadow: var(--raise-shadow);
+}
+.btn--secondary:not(:disabled):active { box-shadow: var(--press-shadow); }
+.btn:not(:disabled):active { transform: scale(0.96); transition-duration: var(--m-press); }
+.btn[disabled] { opacity: 0.6; cursor: progress; }
+
+.reach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 32px;
+}
+
+/* Email: the address as a mailto link and a copy button, in one pill */
+.email {
+  display: inline-flex;
+  align-items: center;
+  height: var(--btn-h);
+  border-radius: var(--r-btn);
+  background-color: var(--bg);
+  background-image: var(--raise-sheen);
+  box-shadow: var(--raise-shadow);
+  transition: box-shadow var(--m-out) var(--ease);
+}
+.email__link {
+  margin: 0 12px 0 13px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink);
+  padding: 4px 0 3px;
+  background: linear-gradient(currentColor, currentColor) left bottom / 0% 1px no-repeat;
+  transition: background-size var(--m-out) var(--ease);
+}
+.email__link:focus-visible { background-size: 100% 1px; }
+.email__copy {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 36px;
+  border: 0;
+  border-left: 1px solid var(--line-strong);
+  border-radius: 0 var(--r-btn) var(--r-btn) 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--m-out) var(--ease), background-color var(--m-out) var(--ease), transform var(--m-out) var(--ease);
+}
+.email__copy:active { background: var(--surface); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.1); }
+.email__copy:active svg { scale: 0.88; transition-duration: var(--m-press); }
+/* copy and tick share one cell and cross-fade (scale 0.25 → 1, blur 4px → 0), so it reads as one icon changing */
+.email__copy svg {
+  grid-area: 1 / 1;
+  transition: opacity 300ms var(--ease-swap), transform 300ms var(--ease-swap), filter 300ms var(--ease-swap), scale var(--m-out) var(--ease);
+}
+.email__copy .icon-copied,
+.email__copy[data-state="copied"] .icon-copy { opacity: 0; transform: scale(0.25); filter: blur(4px); }
+.email__copy[data-state="copied"] { color: var(--ink); }
+.email__copy[data-state="copied"] .icon-copied { opacity: 1; transform: none; filter: none; }
+
+/* the copy button fills the pill’s full height, so the whole segment is clickable */
+.email > .tip { align-self: stretch; }
+.reach__social { display: flex; align-items: center; gap: 2px; }
+.reach__social::before {
+  content: "";
+  width: 1px;
+  height: 18px;
+  margin: 0 6px 0 4px;
+  background: var(--line-strong);
+}
+/* Phones: two rows instead of a ragged wrap. The primary action and the two icons share
+   the first row (all 40px tall), the email pill the second. Everything keeps its natural
+   width and starts on the text's left edge, so the two rows end up about the same width.
+   Tab order stays send → email → GitHub → LinkedIn, the order of importance. */
+@media (max-width: 479px) {
+  .reach {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr); /* the wider email pill grows the second track, never the gap */
+    grid-template-areas: "send social" "email email";
+    justify-content: start;
+    justify-items: start;
+  }
+  .reach > .btn--primary { grid-area: send; }
+  .reach > .email { grid-area: email; }
+  .reach__social { grid-area: social; }
+  .reach__social::before { display: none; }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+/* keeps a range or a name together, so a line never ends on its first half */
+.nowrap { white-space: nowrap; }
+.icon-link {
+  display: grid;
+  place-items: center;
+  width: var(--btn-h);
+  height: var(--btn-h);
+  border-radius: var(--r-btn);
+  color: var(--muted);
+  transition: color var(--m-out) var(--ease), background-color var(--m-out) var(--ease);
+}
+
+.icon-link, .theme-toggle { transition-property: color, background-color, transform; }
+.icon-link:active, .theme-toggle:active { transform: scale(0.96); transition-duration: var(--m-press); }
+/* a tapped row answers the finger the way a hovered row answers the cursor */
+.work__row:active, .index__row:active { background: var(--surface); transition-duration: var(--m-press); }
+
+/* fingers need more room than a cursor */
+@media (pointer: coarse) {
+  :root { --btn-h: 40px; --chip-h: 36px; }
+  /* 40px to see, 44px to hit: an invisible ring grows the target without growing the layout */
+  .icon-link, .theme-toggle, .email__copy { position: relative; }
+  .icon-link::before, .theme-toggle::before, .email__copy::before,
+  .topic::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+  }
+  .email__copy::before { inset: -2px -4px; } /* 36px wide: 4px each side reaches 44 */
+  .topic::before { inset: -3px -1px; }       /* 3px margins: grows into its own gap, never a neighbour's */
+}
+
+/* ---------- Tooltip ---------- */
+.tip { position: relative; display: inline-grid; }
+.tip__bubble {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 20;
+  translate: -50% 0;
+  transform-origin: top center;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 500 0.75rem/1.35 var(--sans);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.97);
+  /* exit: quicker than the entrance */
+  transition: opacity 100ms var(--ease-out), transform 100ms var(--ease-out);
+}
+/* bridge across the 6px gap, so the pointer can move onto the tooltip (WCAG 1.4.13) */
+.tip__bubble::before { content: ""; position: absolute; inset: -6px 0 100%; }
+.tip__bubble[data-open] {
+  pointer-events: auto;
+  opacity: 1;
+  transform: none;
+  transition-duration: 125ms;
+}
+/* the next tooltip after one just closed: no delay, no animation */
+.tip__bubble[data-instant] { transition-duration: 0ms; }
+.tip[data-align="end"] .tip__bubble { left: auto; right: 0; translate: none; transform-origin: top right; }
+
+/* ---------- Footer ---------- */
+.footer .dots { margin-bottom: 40px; }
+.footer__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 48px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums; /* the clock ticks */
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* ---------- Cursor preview ---------- */
+.preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  width: 300px;
+  pointer-events: none;
+  visibility: hidden;
+  will-change: transform;
+}
+.preview.is-visible { visibility: visible; }
+@media not ((hover: hover) and (pointer: fine)) {
+  .preview { display: none; }
+}
+.preview__card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: scale(0.96);
+  transform-origin: top left;
+  transition: opacity 160ms var(--ease), transform 220ms var(--ease-enter);
+}
+.preview.is-visible .preview__card { opacity: 1; transform: scale(1); }
+.preview[data-side="left"] .preview__card { transform-origin: top right; }
+.preview__media {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.preview__media img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.term {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px 14px;
+  background: #18191b;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: #d9d9dd;
+}
+:root[data-theme="dark"] .term { background: #0b0b0c; }
+.term__bar { display: flex; gap: 6px; margin-bottom: 12px; }
+.term__bar i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-1); }
+.term__bar i:nth-child(2) { background: var(--dot-2); }
+.term__bar i:nth-child(3) { background: var(--dot-3); }
+.term__line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.term__line b { font-weight: 400; color: var(--accent); }
+.term__line--dim { color: #8e8e95; }
+.preview__body { padding: 12px 16px 14px; }
+.preview__title { font-size: 1rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
+.preview__desc { margin-top: 4px; font-size: 0.875rem; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.preview__tech { margin-top: 8px; font-size: 0.8125rem; font-weight: 500; line-height: 1.4; color: var(--muted); }
+
+/* Controls that draw their own pressed state skip the browser’s grey tap flash */
+.btn, .icon-link, .theme-toggle, .email__copy, .topic, .nav a, .work__row, .index__row { -webkit-tap-highlight-color: transparent; }
+
+/* Forced-colors mode drops box-shadow, which is the only edge these raised surfaces have */
+@media (forced-colors: active) {
+  .btn, .email, .chip, .topic span, .tip__bubble, .nav a[aria-current]::after, .progress { border: 1px solid CanvasText; }
+}
+
+/* ---------- Hover layer (fine pointers only; keyboard focus shows the same) ---------- */
+@media (hover: hover) and (pointer: fine) {
+  .email:hover { box-shadow: var(--raise-shadow-hover); transition-duration: var(--m-in); }
+  .email__link:hover { background-size: 100% 1px; transition-duration: var(--m-in); }
+  .email__copy:hover { color: var(--ink); background: var(--surface); transition-duration: var(--m-in); }
+  .nav a:hover::after { opacity: 1; transition-duration: 70ms; }
+
+  .theme-toggle:hover { color: var(--ink); background: var(--surface); transition-duration: 70ms; }
+
+  .avatar:hover { transform: scale(1.04); transition-duration: var(--m-in); }
+
+  .ilink:hover { background-size: 100% 1px, 100% 1px; transition-duration: var(--m-in); }
+
+  .work__row:hover,
+  .index__row:hover { background: var(--surface); transition-duration: var(--m-in); }
+  .work__row:hover .arrow { transform: rotate(-45deg) translateX(3px); transition-duration: var(--m-in); }
+  .work__row:hover .work__meta { color: var(--ink); }
+  .index__row:hover .index__meta { color: var(--ink-2); }
+
+  .more:hover { color: var(--ink); transition-duration: var(--m-in); }
+  .more:hover .arrow-right { transform: translateX(3px); transition-duration: var(--m-in); }
+
+  .btn--primary:hover { background: var(--cta-bg-hover); transition-duration: var(--m-in); }
+  .btn--secondary:hover { box-shadow: var(--raise-shadow-hover); transition-duration: var(--m-in); }
+
+  .topic:hover span { box-shadow: var(--raise-shadow-hover); color: var(--ink); transition-duration: var(--m-in); }
+  .topic:hover input:checked + span { color: var(--btn-ink); }
+
+  .icon-link:hover { color: var(--ink); background: var(--surface); transition-duration: var(--m-in); }
+}
+.ilink:focus-visible { background-size: 100% 1px, 100% 1px; }
+.work__row:focus-visible,
+.index__row:focus-visible { background: var(--surface); border-radius: var(--r-md); }
+
+/* ---------- Scroll pill: progress ring + current section (ScrollProgress.tsx) ---------- */
+.progress {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  border: 1px solid transparent; /* forced-colors draws it; shadows vanish there */
+  background-color: var(--bg);
+  background-image: var(--raise-sheen);
+  box-shadow: var(--raise-shadow-hover);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none; /* never takes a click meant for the page under it */
+  translate: -50% 0;
+  opacity: 0;
+  /* exit (the state it returns to) is shorter than the enter below */
+  transition: opacity 150ms var(--ease-out), translate 150ms var(--ease-out);
+}
+.progress[data-visible] { opacity: 1; transition-duration: 200ms; }
+.progress__ring { flex: none; rotate: -90deg; overflow: visible; }
+.progress__ring circle { fill: none; stroke-width: 2; }
+.progress__track { stroke: currentColor; opacity: 0.16; }
+.progress__fill { stroke: currentColor; stroke-linecap: round; }
+.progress__slot {
+  display: inline-block;
+  /* no clip: while the box widens, a longer word may run into the pill's padding for a
+     moment at low opacity, which reads far better than letters cut off at a hard edge */
+  transition: width 200ms var(--ease-out); /* same timing as the word, so box and word move as one */
+}
+.progress__label { display: inline-block; padding-block: 2px; }
+/* a text swap travels 4px: enough to show the word arriving, not enough to read as a slide */
+@keyframes progress-word { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .progress { translate: -50% 8px; }
+  .progress[data-visible] { translate: -50% 0; }
+  .progress__label { animation: progress-word 200ms var(--ease-out) both; }
+}
+/* Reduced motion: the global reset would make the pill pop; it fades instead, with no travel */
+@media (prefers-reduced-motion: reduce) {
+  .progress { transition: opacity 150ms var(--ease-out) !important; }
+}
+/* Typing: the keyboard shrinks the page on Android and the pill would sit on the field */
+body:has(:is(input, textarea, select):focus) .progress { opacity: 0; }
+/* Phones: smaller, and only while the page moves, so it never covers what is being read */
+@media (max-width: 767px) {
+  :root { --pill-room: 60px; }
+  .progress {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px 0 10px;
+    font-size: 0.8125rem;
+  }
+  .progress__ring { width: 14px; height: 14px; }
+  /* appears as fast as the finger moves the page */
+  .progress[data-visible] { transition-duration: 150ms; }
+  /* idle fade is slow on purpose: the reader has just stopped, and a quick blink would pull the eye */
+  .progress[data-visible]:not([data-scrolling]) { opacity: 0; transition-duration: 320ms; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .progress[data-visible]:not([data-scrolling]) { translate: -50% 8px; }
+}
+@media print { .progress { display: none; } }
+
+/* ---------- Entrance (once, on load) ---------- */
+@keyframes rise { from { transform: translateY(105%); } to { transform: none; } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  html.m-enter .h1-line { animation: rise 700ms var(--ease-enter) both; }
+  /* heading, then the prose, then the actions: one chunk each, 100ms apart */
+  html.m-enter [data-enter-fade] { animation: fade-up 300ms var(--ease-out) both; }
+  html.m-enter .prose[data-enter-fade] { animation-delay: 300ms; }
+  html.m-enter .reach[data-enter-fade] { animation-delay: 400ms; }
+}
+
+/* ---------- Reduced motion: everything rests ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: 0ms !important;
+  }
+}
+
