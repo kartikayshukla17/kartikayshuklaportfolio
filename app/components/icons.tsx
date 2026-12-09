@@ -9,6 +9,8 @@ import {
   CopyCopiedIcon,
   CopyIcon as PikaCopy,
   GithubIcon as PikaGithub,
+  HeartIcon as PikaHeart,
+  HeartSolidIcon as PikaHeartSolid,
   LinkedinIcon as PikaLinkedin,
   MoonIcon as PikaMoon,
   SunIcon as PikaSun,
@@ -52,4 +54,13 @@ export function GitHubIcon() {
 
 export function LinkedInIcon() {
   return <PikaIcon icon={PikaLinkedin} size={20} strokeWidth={stroke(2, 20)} />;
+}
+
+/** The like button: outline at rest, solid once liked. */
+export function HeartIcon({ filled = false, size = 16 }: { filled?: boolean; size?: number }) {
+  return filled ? (
+    <PikaIcon icon={PikaHeartSolid} size={size} className="icon-heart" />
+  ) : (
+    <PikaIcon icon={PikaHeart} size={size} strokeWidth={stroke(2, size)} className="icon-heart" />
+  );
 }

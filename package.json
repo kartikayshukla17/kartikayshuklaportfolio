@@ -10,12 +10,16 @@
     "dev": "react-router dev",
     "preview": "vite preview --outDir build/client",
     "typecheck": "react-router typegen && tsc",
-    "test": "node --test \"app/**/*.test.ts\""
+    "test": "node --test \"app/**/*.test.ts\"",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@mdx-js/rollup": "^3.1.1",
+    "@neondatabase/serverless": "^1.2.2",
     "@pikaicons/core-free": "^0.2.0",
     "@pikaicons/react": "^0.1.0",
+    "drizzle-orm": "^0.45.4",
     "isbot": "^5.2.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -29,6 +33,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "agentation": "^3.1.2",
+    "drizzle-kit": "^0.31.11",
     "typescript": "^5.9.3",
     "vite": "^8.4.1"
   }

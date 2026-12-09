@@ -1,6 +1,7 @@
 import type { Route } from "./+types/blog.$slug";
 import { Dots } from "~/components/Dots";
 import { Footer } from "~/components/Footer";
+import { LikeButton } from "~/components/LikeButton";
 import { Masthead } from "~/components/Masthead";
 import { site, SITE_URL } from "~/data/site";
 import { formatPostDate } from "~/lib/posts";
@@ -50,6 +51,8 @@ export default function BlogPost({ params }: Route.ComponentProps) {
           <div className="prose post__body">
             <Component />
           </div>
+
+          <LikeButton slug={post.slug} />
 
           <Dots />
           <div className="post__author">

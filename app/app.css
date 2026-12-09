@@ -661,6 +661,26 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   outline-offset: -1px;
 }
 
+.like {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 32px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--m-out) var(--ease), background-color var(--m-out) var(--ease);
+}
+.like[aria-pressed="true"] { color: var(--accent); }
+.like:not(:disabled):active { transform: scale(0.96); transition-duration: var(--m-press); }
+.like:disabled { cursor: progress; }
+.icon-heart { flex: none; }
+
 .post__author {
   display: flex;
   gap: 16px;

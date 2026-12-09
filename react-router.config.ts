@@ -6,8 +6,8 @@ const postSlugs = readdirSync(new URL("./app/posts/", import.meta.url))
   .map((file) => file.replace(/\.mdx$/, ""));
 
 export default {
-  // No runtime server: every page is rendered to static HTML at build time
-  // and hydrates in the browser. Deploy build/client to any static host.
-  ssr: false,
+  // A server now exists (the likes API route needs one), but home, /blog and every post
+  // stay prerendered to static HTML at build time — only genuinely dynamic routes hit it.
+  ssr: true,
   prerender: ["/", "/blog", ...postSlugs.map((slug) => `/blog/${slug}`)],
 } satisfies Config;
