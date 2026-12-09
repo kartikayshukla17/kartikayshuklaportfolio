@@ -2,9 +2,13 @@ import { and, asc, eq } from "drizzle-orm";
 import type { Route } from "./+types/api.posts.$slug.comments";
 import { getDb } from "~/db/client";
 import { comments, rateLimits, user } from "~/db/schema";
+import { isAdminEmail } from "~/lib/auth";
 import { auth } from "~/lib/auth.server";
+import { commentVisibility, validateCommentText } from "~/lib/comments";
+import { sendNewCommentNoticeEmail, sendReplyNotificationEmail } from "~/lib/email.server";
 import { checkRateLimit } from "~/lib/likes";
-import { validateCommentText } from "~/lib/comments";
+import { SITE_URL } from "~/data/site";
+import { postsBySlug } from "~/lib/postRegistry";
 
 const RATE_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 }; // 5 comments per 10 minutes, per account
 
@@ -21,42 +25,91 @@ export async function loader({ params }: Route.LoaderArgs) {
     })
     .from(comments)
     .innerJoin(user, eq(user.id, comments.userId))
-    .where(and(eq(comments.slug, params.slug), eq(comments.deleted, false)))
+    .where(eq(comments.slug, params.slug))
     .orderBy(asc(comments.createdAt));
 
-  return Response.json({ comments: rows });
+  const parentIds = new Set(rows.map((r) => r.parentId).filter((id): id is string => id !== null));
+
+  const visible = rows
+    .map((r) => {
+      const visibility = commentVisibility(r.deleted, parentIds.has(r.id));
+      if (visibility === "hidden") return null;
+      if (visibility === "deleted") return { ...r, text: "", handle: null };
+      return r;
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+
+  return Response.json({ comments: visible });
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return Response.json({ error: "Sign in to comment" }, { status: 401 });
 
+  const isAdmin = isAdminEmail(session.user.email, process.env.ADMIN_EMAIL);
   const body = await request.json();
   const text = String(body?.text ?? "");
+  const parentId = body?.parentId ? String(body.parentId) : null;
+
+  if (parentId && !isAdmin) return Response.json({ error: "Only Kartikay can reply" }, { status: 403 });
+
   const error = validateCommentText(text);
   if (error) return Response.json({ error }, { status: 400 });
 
   const db = getDb();
-  const key = `comment:${session.user.id}`;
-  const [limitRow] = await db.select().from(rateLimits).where(eq(rateLimits.key, key));
-  const { allowed, next } = checkRateLimit(
-    limitRow ? { count: limitRow.count, windowStart: limitRow.windowStart.getTime() } : null,
-    Date.now(),
-    RATE_LIMIT,
-  );
-  await db
-    .insert(rateLimits)
-    .values({ key, count: next.count, windowStart: new Date(next.windowStart) })
-    .onConflictDoUpdate({
-      target: rateLimits.key,
-      set: { count: next.count, windowStart: new Date(next.windowStart) },
-    });
-  if (!allowed) return Response.json({ error: "Too many comments. Try again later." }, { status: 429 });
+
+  let replyToUserId: string | null = null;
+  if (parentId) {
+    const [parent] = await db
+      .select({ userId: comments.userId })
+      .from(comments)
+      .where(and(eq(comments.id, parentId), eq(comments.slug, params.slug)));
+    if (!parent) return Response.json({ error: "Comment not found" }, { status: 404 });
+    replyToUserId = parent.userId;
+  }
+
+  if (!isAdmin) {
+    const key = `comment:${session.user.id}`;
+    const [limitRow] = await db.select().from(rateLimits).where(eq(rateLimits.key, key));
+    const { allowed, next } = checkRateLimit(
+      limitRow ? { count: limitRow.count, windowStart: limitRow.windowStart.getTime() } : null,
+      Date.now(),
+      RATE_LIMIT,
+    );
+    await db
+      .insert(rateLimits)
+      .values({ key, count: next.count, windowStart: new Date(next.windowStart) })
+      .onConflictDoUpdate({
+        target: rateLimits.key,
+        set: { count: next.count, windowStart: new Date(next.windowStart) },
+      });
+    if (!allowed) return Response.json({ error: "Too many comments. Try again later." }, { status: 429 });
+  }
 
   const [comment] = await db
     .insert(comments)
-    .values({ id: crypto.randomUUID(), slug: params.slug, userId: session.user.id, text })
+    .values({ id: crypto.randomUUID(), slug: params.slug, userId: session.user.id, text, parentId })
     .returning({ id: comments.id, text: comments.text, parentId: comments.parentId, createdAt: comments.createdAt });
+
+  const post = postsBySlug[params.slug];
+  const postTitle = post?.title ?? params.slug;
+  const postUrl = post ? `${SITE_URL}/blog/${post.slug}` : SITE_URL;
+
+  try {
+    if (replyToUserId) {
+      const [replyTo] = await db.select({ email: user.email }).from(user).where(eq(user.id, replyToUserId));
+      if (replyTo) await sendReplyNotificationEmail(replyTo.email, { postTitle, postUrl, replyText: text });
+    } else if (!isAdmin && process.env.ADMIN_EMAIL) {
+      await sendNewCommentNoticeEmail(process.env.ADMIN_EMAIL, {
+        postTitle,
+        postUrl,
+        handle: session.user.handle,
+        commentText: text,
+      });
+    }
+  } catch {
+    // Best-effort: the comment is saved either way, even if the notification email fails.
+  }
 
   return Response.json({ comment: { ...comment, deleted: false, handle: session.user.handle } });
 }

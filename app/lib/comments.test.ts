@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { linkifyAndEscape, relativeTime, validateCommentText } from "./comments.ts";
+import { commentVisibility, linkifyAndEscape, relativeTime, validateCommentText } from "./comments.ts";
 
 test("validateCommentText rejects an empty or whitespace-only comment", () => {
   assert.equal(validateCommentText(""), "empty");
@@ -56,4 +56,17 @@ test("relativeTime uses singular units for exactly one", () => {
   const now = new Date("2026-12-09T12:00:00Z");
   assert.equal(relativeTime(new Date("2026-12-09T11:00:00Z"), now), "1 hour ago");
   assert.equal(relativeTime(new Date("2026-12-08T12:00:00Z"), now), "1 day ago");
+});
+
+test("commentVisibility shows an undeleted comment as normal", () => {
+  assert.equal(commentVisibility(false, false), "normal");
+  assert.equal(commentVisibility(false, true), "normal");
+});
+
+test("commentVisibility turns a deleted comment with a reply into a marker, so the reply still reads", () => {
+  assert.equal(commentVisibility(true, true), "deleted");
+});
+
+test("commentVisibility hides a deleted comment with no reply entirely", () => {
+  assert.equal(commentVisibility(true, false), "hidden");
 });

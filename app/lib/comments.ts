@@ -35,6 +35,16 @@ export function linkifyAndEscape(text: string): string {
   return linked.replace(/\n/g, "<br />");
 }
 
+/**
+ * A deleted comment with a reply stays as a "comment deleted" marker so the reply still reads
+ * in context; a deleted comment with no reply disappears entirely (the loader shouldn't even
+ * return it).
+ */
+export function commentVisibility(deleted: boolean, hasReply: boolean): "normal" | "deleted" | "hidden" {
+  if (!deleted) return "normal";
+  return hasReply ? "deleted" : "hidden";
+}
+
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;

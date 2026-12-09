@@ -174,6 +174,10 @@ export function CommentAuth() {
     return (
       <p className="auth__status">
         Commenting as <strong>{session.user.handle}</strong> ·{" "}
+        <a className="ilink" href="/account">
+          Edit profile
+        </a>{" "}
+        ·{" "}
         <button type="button" className="ilink-btn" onClick={signOut}>
           Sign out
         </button>

@@ -788,8 +788,20 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   overflow-wrap: anywhere;
 }
 .comment__text a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); }
+.comment__author-badge {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.comment__deleted { font-size: 0.875rem; color: var(--muted); font-style: italic; }
+.comment__admin-actions { display: flex; gap: 16px; margin-top: 8px; font-size: 0.8125rem; }
+
+.comments--replies { margin: 16px 0 0; padding-left: 24px; border-left: 1px solid var(--line-strong); }
 
 .comment-box { max-width: 28em; }
+.comment-box--reply { margin-top: 12px; }
 .comment-box textarea {
   display: block;
   width: 100%;
