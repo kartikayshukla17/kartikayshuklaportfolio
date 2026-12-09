@@ -8,6 +8,7 @@ import { authClient } from "~/lib/auth-client";
 type Role = "" | "student" | "professional";
 
 type AccountUser = {
+  email: string;
   firstName: string;
   role?: string | null;
   company?: string | null;
@@ -17,6 +18,7 @@ type AccountUser = {
 
 export default function Account() {
   const { data: session, isPending } = authClient.useSession();
+  const [accountDeleted, setAccountDeleted] = useState(false);
 
   return (
     <div className="page">
@@ -24,8 +26,18 @@ export default function Account() {
       <main id="top">
         <article className="post">
           <h1 className="post__title">Account</h1>
-          {isPending ? null : session?.user ? (
-            <EditProfile key={session.user.id} user={session.user} />
+          {accountDeleted ? (
+            <p className="auth__status">Your account has been deleted. Thanks for reading.</p>
+          ) : isPending ? null : session?.user ? (
+            <>
+              <EditProfile key={session.user.id} user={session.user} />
+              <DeleteAccount email={session.user.email} onDeleted={() => setAccountDeleted(true)} />
+              <p className="auth__privacy">
+                <a className="ilink" href="/privacy">
+                  Privacy
+                </a>
+              </p>
+            </>
           ) : (
             <section aria-labelledby="account-signin-h">
               <h2 id="account-signin-h" className="label">
@@ -162,5 +174,99 @@ function EditProfile({ user }: { user: AccountUser }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * A fresh 6-digit code on the same channel as signing in, confirming it's really the account
+ * holder before anything is removed — not just whoever is holding the long-lived session cookie.
+ */
+function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => void }) {
+  const [stage, setStage] = useState<"idle" | "code">("idle");
+  const [otp, setOtp] = useState("");
+  const [sending, setSending] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function sendCode() {
+    setSending(true);
+    setError(null);
+    try {
+      const { error: err } = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
+      if (err) {
+        setError("Couldn’t send a code. Try again.");
+        return;
+      }
+      setStage("code");
+    } catch {
+      setError("Couldn’t reach the server. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (otp.length !== 6 || deleting) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/account", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ otp }),
+      });
+      if (!res.ok) {
+        setError("That code's wrong or expired. Request a new one.");
+        return;
+      }
+      await authClient.signOut();
+      onDeleted();
+    } catch {
+      setError("Couldn’t reach the server. Check your connection and try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <section className="danger-zone" aria-labelledby="delete-account-h">
+      <h2 id="delete-account-h" className="label label--sub">
+        Delete account
+      </h2>
+      <p className="auth__line">Removes your account, your sessions, and your comments.</p>
+
+      {stage === "idle" ? (
+        <button type="button" className="btn btn--secondary" onClick={sendCode} disabled={sending}>
+          {sending ? "Sending…" : "Delete account"}
+        </button>
+      ) : (
+        <div className="auth__otp-row">
+          <input
+            className="auth__otp"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            aria-label="6-digit code"
+            aria-invalid={error ? true : undefined}
+          />
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={deleting || otp.length !== 6}
+            onClick={confirmDelete}
+          >
+            {deleting ? "Deleting…" : "Confirm delete"}
+          </button>
+        </div>
+      )}
+
+      <p className="auth__error" role="alert">
+        {error}
+      </p>
+    </section>
   );
 }

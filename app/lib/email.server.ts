@@ -1,4 +1,7 @@
 import { Resend } from "resend";
+import { SITE_URL } from "~/data/site";
+
+const PRIVACY_LINE = `Privacy, and how to delete your account: ${SITE_URL}/privacy`;
 
 let cached: Resend | undefined;
 
@@ -23,7 +26,7 @@ export async function sendOtpEmail(email: string, otp: string): Promise<void> {
     from: getFrom(),
     to: email,
     subject: `${otp} is your code`,
-    text: `${otp}\n\nThis code gets you signed in to comment. It expires in 10 minutes.\n\nDidn't request this? Ignore it — nothing happens without the code.`,
+    text: `${otp}\n\nThis code gets you signed in to comment. It expires in 10 minutes.\n\nDidn't request this? Ignore it — nothing happens without the code.\n\n${PRIVACY_LINE}`,
   });
 }
 
@@ -36,7 +39,22 @@ export async function sendReplyNotificationEmail(
     from: getFrom(),
     to: email,
     subject: `Kartikay replied to your comment on "${postTitle}"`,
-    text: `${replyText}\n\nSee it in context: ${postUrl}`,
+    text: `${replyText}\n\nSee it in context: ${postUrl}\n\n${PRIVACY_LINE}`,
+  });
+}
+
+/** To a subscriber, when Kartikay sends a new post. `unsubscribeUrl` is a one-click link from a
+ * signed token (app/lib/subscribers.ts), so it works without signing in. */
+export async function sendNewPostEmail(
+  email: string,
+  { postTitle, postUrl, unsubscribeUrl }: { postTitle: string; postUrl: string; unsubscribeUrl: string },
+): Promise<void> {
+  await getResend().emails.send({
+    from: getFrom(),
+    to: email,
+    subject: `New post: ${postTitle}`,
+    text: `${postTitle}\n\n${postUrl}\n\nUnsubscribe from these: ${unsubscribeUrl}\n\n${PRIVACY_LINE}`,
+    headers: { "List-Unsubscribe": `<${unsubscribeUrl}>` },
   });
 }
 

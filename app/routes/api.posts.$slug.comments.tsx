@@ -24,7 +24,7 @@ export async function loader({ params }: Route.LoaderArgs) {
       handle: user.handle,
     })
     .from(comments)
-    .innerJoin(user, eq(user.id, comments.userId))
+    .leftJoin(user, eq(user.id, comments.userId))
     .where(eq(comments.slug, params.slug))
     .orderBy(asc(comments.createdAt));
 

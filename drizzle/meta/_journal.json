@@ -22,6 +22,20 @@
       "when": 1796839036597,
       "tag": "0002_nebulous_harrier",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796840502800,
+      "tag": "0003_giant_korg",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796845108932,
+      "tag": "0004_concerned_red_skull",
+      "breakpoints": true
     }
   ]
 }

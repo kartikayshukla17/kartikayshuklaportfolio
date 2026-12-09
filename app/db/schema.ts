@@ -96,14 +96,34 @@ export const rateLimits = pgTable("rate_limits", {
 /**
  * One row per comment. `parentId` is for Kartikay's one-level replies (T8) — no FK constraint
  * yet, since nothing writes it until then. `deleted` lets a deleted comment that has a reply
- * stay as "comment deleted" (T8) instead of disappearing and orphaning the reply.
+ * stay as "comment deleted" (T8) instead of disappearing and orphaning the reply. `userId` is
+ * nullable with `onDelete: "set null"`, not cascade: deleting an account (T10) must still be
+ * able to leave a "comment deleted" marker behind for a comment that has a reply, and a hard
+ * cascade would take the row down with the user instead.
  */
 export const comments = pgTable("comments", {
   id: text("id").primaryKey(),
   slug: text("slug").notNull(),
-  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   text: text("text").notNull(),
   parentId: text("parent_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   deleted: boolean("deleted").notNull().default(false),
 });
+
+/**
+ * One row per (post, subscriber) a new-post email has already gone to (T12) — the ledger that
+ * makes a second click on the same post a no-op instead of a resend, and that lets sending
+ * resume on a later day once Resend's daily cap is hit mid-post.
+ */
+export const postEmailSends = pgTable(
+  "post_email_sends",
+  {
+    slug: text("slug").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.slug, table.userId] })],
+);

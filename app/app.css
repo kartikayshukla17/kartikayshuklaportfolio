@@ -802,6 +802,8 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 .comment-box { max-width: 28em; }
 .comment-box--reply { margin-top: 12px; }
+
+.danger-zone { max-width: 28em; }
 .comment-box textarea {
   display: block;
   width: 100%;
@@ -825,6 +827,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .comment-box textarea[aria-invalid="true"] { border-color: var(--error); }
 .comment-box__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 .comment-box__count { font-size: 0.8125rem; color: var(--muted); font-family: var(--mono); }
+.comment-box__count--error { color: var(--error); }
 
 /* ---------- Contact letter ---------- */
 .letter {

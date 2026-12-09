@@ -9,5 +9,5 @@ export default {
   // A server now exists (the likes API route needs one), but home, /blog and every post
   // stay prerendered to static HTML at build time — only genuinely dynamic routes hit it.
   ssr: true,
-  prerender: ["/", "/blog", ...postSlugs.map((slug) => `/blog/${slug}`)],
+  prerender: ["/", "/blog", "/privacy", ...postSlugs.map((slug) => `/blog/${slug}`)],
 } satisfies Config;
