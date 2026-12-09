@@ -1,4 +1,5 @@
 import type { Route } from "./+types/blog.$slug";
+import { Comments } from "~/components/Comments";
 import { Dots } from "~/components/Dots";
 import { Footer } from "~/components/Footer";
 import { LikeButton } from "~/components/LikeButton";
@@ -84,6 +85,9 @@ export default function BlogPost({ params }: Route.ComponentProps) {
               )}
             </div>
           </div>
+
+          <Dots />
+          <Comments slug={post.slug} />
         </article>
       </main>
       <Footer />

@@ -1,4 +1,75 @@
-import { integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+
+/**
+ * Better Auth's own tables (plus our additionalFields on `user`), hand-written against its
+ * actual Zod schemas (node_modules/@better-auth/core/dist/db/schema/*.d.mts) rather than
+ * generated — its own CLI is deprecated and pulls in vulnerable nested dependencies. Column
+ * (JS property) names match Better Auth's field names exactly so the Drizzle adapter needs no
+ * field-name remapping; only the SQL column names are snake_case.
+ */
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  name: text("name").notNull(),
+  image: text("image"),
+  // Design doc's extra fields (T6):
+  firstName: text("first_name").notNull(),
+  role: text("role"),
+  company: text("company"),
+  handle: text("handle").notNull().unique(),
+  isAdult: boolean("is_adult").notNull(),
+  wantsNewPosts: boolean("wants_new_posts").notNull().default(false),
+});
+
+export const session = pgTable("session", {
+  id: text("id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  token: text("token").notNull().unique(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+});
+
+export const account = pgTable("account", {
+  id: text("id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  providerId: text("provider_id").notNull(),
+  accountId: text("account_id").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+  scope: text("scope"),
+  password: text("password"),
+});
+
+/**
+ * Better Auth's own rate-limit storage (`rateLimit: { storage: "database" }` in auth.server.ts —
+ * its default is in-memory, which doesn't survive between serverless invocations). Separate from
+ * the likes feature's own rateLimits table below: different shape (key/count/lastRequest, epoch ms).
+ */
+export const rateLimit = pgTable("rateLimit", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
+export const verification = pgTable("verification", {
+  id: text("id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
 
 /** One row per (post, visitor) who has liked it. Toggling is inserting or deleting this row. */
 export const likes = pgTable(
@@ -20,4 +91,19 @@ export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+});
+
+/**
+ * One row per comment. `parentId` is for Kartikay's one-level replies (T8) — no FK constraint
+ * yet, since nothing writes it until then. `deleted` lets a deleted comment that has a reply
+ * stay as "comment deleted" (T8) instead of disappearing and orphaning the reply.
+ */
+export const comments = pgTable("comments", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  parentId: text("parent_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  deleted: boolean("deleted").notNull().default(false),
 });

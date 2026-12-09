@@ -396,6 +396,26 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 }
 .journey .ilink { font-weight: inherit; }
 
+/* Same look as .ilink, but a <button> (Sign out, Resend, …) instead of an <a> */
+.ilink-btn {
+  margin: 0;
+  padding: 0 0 2px;
+  border: 0;
+  background-color: transparent;
+  background-image:
+    linear-gradient(currentColor, currentColor),
+    linear-gradient(var(--line-strong), var(--line-strong));
+  background-size: 0% 1px, 100% 1px;
+  background-position: left bottom, left bottom;
+  background-repeat: no-repeat;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-size var(--m-out) var(--ease);
+}
+.ilink-btn:disabled { opacity: 0.6; cursor: progress; }
+
 /* ---------- Dots divider ---------- */
 .dots {
   display: flex;
@@ -689,6 +709,110 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .post__author-text { color: var(--ink-2); font-size: 0.9375rem; line-height: 1.6; }
 .post__author-links { margin-top: 8px; display: flex; gap: 16px; }
 .post__author-projects { margin-top: 8px; font-size: 0.875rem; color: var(--muted); }
+
+/* ---------- Comment sign-up / sign-in (CommentAuth.tsx) ---------- */
+.auth { max-width: 28em; }
+.auth__field { margin-bottom: 16px; }
+.auth__field label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.auth__field input,
+.auth__field select {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card);
+  font-size: 1rem;
+  font-family: inherit;
+  line-height: 1.5;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+.auth__field input::placeholder { color: var(--muted); opacity: 1; }
+.auth__field input:focus,
+.auth__field select:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.auth__check {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.auth__check input { margin: 0; accent-color: var(--accent); }
+
+.auth__line { color: var(--ink-2); }
+.auth__otp-row { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.auth__otp {
+  width: 8ch;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card);
+  font-family: var(--mono);
+  font-size: 1.25rem;
+  letter-spacing: 0.3em;
+  text-align: center;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+.auth__otp:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+.auth__otp[aria-invalid="true"] { border-color: var(--error); }
+
+.auth__error:empty { display: none; }
+.auth__error { margin-top: 16px; font-size: 0.875rem; line-height: 1.5; color: var(--error); }
+.auth__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 20px; }
+.auth__privacy { margin-top: 16px; font-size: 0.8125rem; color: var(--muted); }
+.auth__status { margin-top: 32px; color: var(--ink-2); }
+
+/* ---------- Comments (Comments.tsx) ---------- */
+.comments { margin: 0 0 32px; padding: 0; list-style: none; }
+.comment + .comment { margin-top: 24px; }
+.comment__meta { font-size: 0.8125rem; color: var(--muted); }
+.comment__handle { font-weight: 500; color: var(--ink-2); }
+.comment__text {
+  margin-top: 6px;
+  color: var(--ink-2);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.comment__text a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); }
+
+.comment-box { max-width: 28em; }
+.comment-box textarea {
+  display: block;
+  width: 100%;
+  field-sizing: content;
+  min-height: calc(3lh + 26px);
+  max-height: calc(10lh + 26px);
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--card);
+  font-size: 1rem;
+  font-family: inherit;
+  line-height: 1.6;
+  color: var(--ink);
+  resize: vertical;
+  outline: none;
+  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+.comment-box textarea::placeholder { color: var(--muted); opacity: 1; }
+.comment-box textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+.comment-box textarea[aria-invalid="true"] { border-color: var(--error); }
+.comment-box__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.comment-box__count { font-size: 0.8125rem; color: var(--muted); font-family: var(--mono); }
 
 /* ---------- Contact letter ---------- */
 .letter {
@@ -1154,7 +1278,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
   .avatar:hover { transform: scale(1.04); transition-duration: var(--m-in); }
 
-  .ilink:hover { background-size: 100% 1px, 100% 1px; transition-duration: var(--m-in); }
+  .ilink:hover, .ilink-btn:not(:disabled):hover { background-size: 100% 1px, 100% 1px; transition-duration: var(--m-in); }
 
   .work__row:hover,
   .index__row:hover { background: var(--surface); transition-duration: var(--m-in); }
@@ -1173,7 +1297,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
   .icon-link:hover { color: var(--ink); background: var(--surface); transition-duration: var(--m-in); }
 }
-.ilink:focus-visible { background-size: 100% 1px, 100% 1px; }
+.ilink:focus-visible, .ilink-btn:focus-visible { background-size: 100% 1px, 100% 1px; }
 .work__row:focus-visible,
 .index__row:focus-visible { background: var(--surface); border-radius: var(--r-md); }
 

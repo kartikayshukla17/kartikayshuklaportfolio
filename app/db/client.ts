@@ -13,3 +13,5 @@ export function getDb() {
   }
   return cached;
 }
+
+export type Db = ReturnType<typeof getDb>;

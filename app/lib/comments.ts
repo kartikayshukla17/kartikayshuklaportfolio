@@ -1,0 +1,56 @@
+export const MAX_COMMENT_LENGTH = 2000;
+
+export type CommentError = "empty" | "too-long";
+
+export function validateCommentText(text: string): CommentError | null {
+  if (!text.trim()) return "empty";
+  if (text.length > MAX_COMMENT_LENGTH) return "too-long";
+  return null;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const URL_RE = /https?:\/\/[^\s<]+/g;
+const TRAILING_PUNCTUATION_RE = /[.,;:!?)\]]+$/;
+
+/**
+ * Escapes HTML (so `<script>` etc. render as text, never as markup), turns bare URLs into
+ * `rel="nofollow ugc"` links, and keeps line breaks as `<br />`. Safe to drop straight into
+ * `dangerouslySetInnerHTML` since every character of the original text is escaped first.
+ */
+export function linkifyAndEscape(text: string): string {
+  const escaped = escapeHtml(text);
+  const linked = escaped.replace(URL_RE, (match) => {
+    const trailing = match.match(TRAILING_PUNCTUATION_RE)?.[0] ?? "";
+    const url = trailing ? match.slice(0, -trailing.length) : match;
+    return `<a href="${url}" rel="nofollow ugc">${url}</a>${trailing}`;
+  });
+  return linked.replace(/\n/g, "<br />");
+}
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** "just now", "15 minutes ago", "3 hours ago", "2 days ago" — relative to `now`. */
+export function relativeTime(date: Date, now: Date): string {
+  const ms = now.getTime() - date.getTime();
+  if (ms < MINUTE) return "just now";
+  if (ms < HOUR) {
+    const minutes = Math.floor(ms / MINUTE);
+    return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  }
+  if (ms < DAY) {
+    const hours = Math.floor(ms / HOUR);
+    return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  }
+  const days = Math.floor(ms / DAY);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
