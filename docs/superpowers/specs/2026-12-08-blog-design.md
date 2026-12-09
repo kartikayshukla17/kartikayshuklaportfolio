@@ -176,6 +176,18 @@ Leave a comment
 - Rebuilt when the profile changes, and it updates on all past comments (it belongs to the account).
 - Kartikay's replies show `kartikay` plus an "AUTHOR" mono label.
 
+### Kartikay as admin
+
+- The site knows it's Kartikay by email: the signed-in user's verified email matches `ADMIN_EMAIL`
+  (a Vercel environment variable, never written in the repo). He signs in with the same email-code
+  flow as readers.
+- The server checks `ADMIN_EMAIL` on every admin action (reply, delete, send new-post emails). The
+  browser only decides what to show; it is never trusted.
+- When the email is `ADMIN_EMAIL`, the sign-up form skips role and company, and the handle is always
+  `kartikay` whatever the profile says. Reader handles always contain a dot, so no reader can get the
+  bare `kartikay`.
+- Admin security equals the security of that inbox; keep 2-step verification on it.
+
 ### Posting
 
 - Plain text, up to 2,000 characters, line breaks kept. URLs become links with `rel="nofollow ugc"`.
