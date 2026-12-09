@@ -9,6 +9,7 @@ import { ProjectPreview } from "~/components/ProjectPreview";
 import { ScrollProgress } from "~/components/ScrollProgress";
 import { Stack } from "~/components/Stack";
 import { Work } from "~/components/Work";
+import { Writing } from "~/components/Writing";
 import { site } from "~/data/site";
 import { useInPageScroll } from "~/hooks/useInPageScroll";
 import { sendLetter } from "~/lib/contact";
@@ -59,6 +60,8 @@ export default function Home() {
           <Intro />
           <Dots />
           <Work />
+          <Dots />
+          <Writing />
           <Dots />
           <Journey />
           <Dots />
