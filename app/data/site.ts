@@ -7,11 +7,10 @@ export const site = {
   employer: { name: "Verchool Platforms", url: "https://verchool.ai" },
 } as const;
 
-/** Origin for absolute URLs (og:image, og:url). Set VITE_SITE_URL once the real domain is live. */
-export const SITE_URL = (import.meta.env.VITE_SITE_URL ?? "https://kartikay-shukla.vercel.app").replace(
-  /\/$/,
-  "",
-);
+/** Origin for absolute URLs (og:image, og:url). Set VITE_SITE_URL once a real domain is live. */
+export const SITE_URL = (
+  import.meta.env.VITE_SITE_URL ?? "https://kartikay-shukla-portfolio.vercel.app"
+).replace(/\/$/, "");
 
 export const navItems = [
   { id: "work", label: "Work" },
