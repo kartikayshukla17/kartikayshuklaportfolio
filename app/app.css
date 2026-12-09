@@ -608,18 +608,24 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .letter__line { margin: 0; }
 .letter__line label,
 #topic-label { color: var(--ink-2); }
+/* The input and a hidden copy of its text share one cell: the copy sets the width, the input
+   fills it. Same font, margin and padding on both, so the text always fits, whichever font
+   has loaded and whatever the zoom. The track can shrink below the copy on a narrow line. */
 .grow {
-  position: relative;
-  display: inline-block;
+  display: inline-grid;
+  grid-template-columns: minmax(0, auto);
   max-width: 100%;
   vertical-align: baseline;
 }
-.grow input {
-  width: 9ch;
-  min-width: 6ch;
-  max-width: 100%;
+.grow > input,
+.grow__mirror {
+  grid-area: 1 / 1;
+  min-width: 0;
   margin: 0 0.1em;
   padding: 0 0.15em;
+}
+.grow input {
+  width: 100%;
   border: 0;
   border-bottom: 2px dashed var(--line-strong);
   border-radius: 0;
@@ -635,11 +641,13 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .grow input:not(:placeholder-shown) { border-bottom-style: solid; border-bottom-color: var(--accent); }
 .grow input:focus-visible { background: var(--accent-soft); outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
 .grow input[aria-invalid="true"] { border-bottom: 2px solid var(--error); }
-/* fixed, so a long placeholder measured off to the side never widens the page */
+/* width only: no height, so it never adds to the line. 6ch is the shortest a field gets, and
+   the extra 2px at the end leaves room for the caret after the last letter. */
 .grow__mirror {
-  position: fixed;
-  top: 0;
-  left: 0;
+  min-width: 6ch;
+  height: 0;
+  overflow: hidden;
+  padding-inline-end: calc(0.15em + 2px);
   visibility: hidden;
   white-space: pre;
   pointer-events: none;

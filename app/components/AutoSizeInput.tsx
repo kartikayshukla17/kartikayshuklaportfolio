@@ -1,27 +1,18 @@
-import { useEffect, useRef, type InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes } from "react";
 
-type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value"> & { value: string };
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "size"> & { value: string };
 
-/** An inline input that grows with its text, measured against a hidden mirror. */
+/**
+ * An inline input that grows with its text. A hidden copy of the text shares the input's grid
+ * cell and sets the cell's width, so layout keeps the two in step whenever the text, the font
+ * (a web font arriving late), the zoom or the viewport changes. No measuring, no timing.
+ */
 export function AutoSizeInput({ value, placeholder, ...rest }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const mirrorRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const size = () => {
-      const input = inputRef.current;
-      const mirror = mirrorRef.current;
-      if (!input || !mirror) return;
-      input.style.width = `${Math.ceil(mirror.getBoundingClientRect().width + 14)}px`;
-    };
-    size();
-    document.fonts?.ready.then(size);
-  }, [value, placeholder]);
-
   return (
     <span className="grow">
-      <input ref={inputRef} value={value} placeholder={placeholder} {...rest} />
-      <span ref={mirrorRef} className="grow__mirror" aria-hidden="true">
+      {/* size=1 drops the input's built-in ~20-character width, so only the copy sets the cell */}
+      <input value={value} placeholder={placeholder} size={1} {...rest} />
+      <span className="grow__mirror" aria-hidden="true">
         {value || placeholder}
       </span>
     </span>
