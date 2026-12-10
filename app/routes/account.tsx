@@ -42,14 +42,15 @@ export default function Account() {
               </p>
             </>
           ) : (
-            // Signed out, or signed in with an unfinished profile. One SignInFlow in one place, so
-            // it keeps its state (the email, for the company guess) when verifying signs you in.
+            // Signed out, or signed in with an unfinished profile. Keyed by user, so a sign-in or a
+            // sign-out remounts the flow at nextStep(session): signing out from the profile step
+            // goes back to the email step. The company guess comes from the session's email.
             <>
               <section aria-labelledby="account-signin-h">
                 <h2 id="account-signin-h" className="label">
                   {session?.user ? "Finish your profile" : "Sign in to manage your account"}
                 </h2>
-                <SignInFlow mode="inline" onDone={() => {}} />
+                <SignInFlow key={session?.user?.id ?? "signed-out"} mode="inline" onDone={() => {}} />
               </section>
               {session?.user && (
                 <DeleteAccount email={session.user.email} onDeleted={() => setAccountDeleted(true)} />
