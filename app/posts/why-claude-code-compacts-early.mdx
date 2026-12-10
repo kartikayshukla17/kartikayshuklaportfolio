@@ -1,0 +1,39 @@
+---
+title: Why Claude Code compacts at 40% of the context window
+date: 2026-12-10
+description: Context rot made Anthropic shrink its own coding agent's working context by more than half — and the research backs the decision up.
+---
+
+A few weeks ago Claude Code started summarizing my sessions a lot earlier than I remembered. I'd be maybe forty percent of the way into what I thought was a one-million-token window, and it would compact anyway. My first guess was a bug.
+
+It wasn't. Anthropic's changelog for Claude Code 2.1.334 lowered the default auto-compact point on its 1M-context models from around 967,000 tokens to about 400,000 — forty percent of the window the model is advertised as having. The model has more than double the room it's actually being allowed to use before the agent decides it's time to stop and summarize.
+
+Anthropic's own explanation for this is a term they've started using in their docs: context rot.
+
+## What context rot actually is
+
+The idea is simple enough: a model's accuracy on a task doesn't stay flat as you feed it more tokens, even when none of those extra tokens are relevant to the task. Attention has to spread across everything in the window, old and irrelevant content starts competing with the thing you actually asked about, and the model gets measurably worse at the job the longer its context runs — well before it hits any hard token limit.
+
+Anthropic's own framing is blunt about the consequence: by the time a session is full enough to trigger the old, later compaction point, the model doing the summarizing is already at its weakest. Compacting earlier means the summary itself is written by a sharper version of the model, not a maxed-out one.
+
+## The research behind it
+
+This isn't just a vibe Anthropic is acting on.
+
+A Chroma research report published in mid-2025 ran 18 models — the Claude, GPT, Gemini, and Qwen3 families — through variations on the standard "needle in a haystack" test, across 8 input lengths and 11 needle positions per model. The headline finding held across every model: performance degrades as input length grows, even on tasks that are trivially easy at short lengths. One detail stood out to me specifically — across roughly 194,000 model calls, outright refusals ("I don't know") were vanishingly rare, under 0.04% of the total. The failures weren't the model admitting it was lost. They were wrong answers delivered with the same confidence as right ones.
+
+A 2023 Stanford/Berkeley paper, "Lost in the Middle," found the same effect from a different angle: accuracy depends heavily on *where* in the context the relevant fact sits, not just how much context there is. On a 20-document question-answering task, GPT-3.5-Turbo's accuracy was highest when the answer was in the first or last document and dropped by more than 20 points when the answer was buried in the middle — a U-shaped curve that shows up across model families, not just one vendor's quirk.
+
+A more recent benchmark, NoLiMa, pushed on this with 13 models and found the damage shows up at context lengths most people would still call short. At just 32,000 tokens — a fraction of the windows now sold as "long context" — most of the 13 models tested fell below half their own short-context accuracy. GPT-4o, for one example, went from near-perfect on the short version of the task to roughly 70% at 32K.
+
+## The part that worries me more than slow degradation
+
+Gradual accuracy loss is one thing. What the Chroma data points at is worse: as context grows, the *rate* of hallucination climbs too, and it climbs unevenly across models. Models that handle distraction well mostly do so by declining to answer when they're unsure. Models that don't tend to answer anyway — confidently, and wrong. A chatbot that gets slower is annoying. One that gets more convincingly wrong the longer you talk to it is a different kind of problem, and it's exactly the failure mode you'd miss if you were only watching for the model to say "I don't know" more often.
+
+## Why shrinking the window is also cheaper
+
+The quality argument would be enough on its own, but there's a cost argument sitting right next to it. Transformer attention is quadratic in sequence length — doubling the context more than doubles the compute behind each token generated. Anthropic doesn't bill that quadratic cost directly; API pricing is linear per token. But every turn in an agentic session re-sends the accumulated context, so a session that's allowed to grow unchecked pays that linear token cost again and again, on every single request, for the same old tokens sitting unused in the window. Compacting earlier means every later request in the session is smaller. Over a long session, that adds up to real money, on top of the accuracy you get back.
+
+## What I changed
+
+I stopped treating "more context" as a free upgrade. I break work into smaller sessions more deliberately now, run `/compact` myself with a short note on what I'm about to do next instead of waiting for Claude Code to do it for me mid-thought, and I've gotten more comfortable starting a fresh session for a new task rather than dragging the old one's history along out of habit. The model doesn't get smarter the longer the conversation runs. If anything, the research says the opposite — so I'd rather hand it a clean, short window than a long one it's already losing track of.

@@ -15,12 +15,16 @@ const sectionIds = navItems.map((n) => n.id);
  *
  * On phones it shows only while the page is moving (data-scrolling, cleared after IDLE), so it
  * never sits on the text being read, and it hides while a form field has focus (app.css).
+ *
+ * `label` overrides the home page's section-tracking label for pages with no nav sections to
+ * track (e.g. a blog post) — a fixed label that's always visible rather than one gated on the
+ * active section being non-empty.
  */
 const IDLE = 1100; // ms of stillness before the phone pill fades
 
-export function ScrollProgress() {
+export function ScrollProgress({ label: fixedLabel }: { label?: string } = {}) {
   const active = useActiveSection(sectionIds);
-  const label = navItems.find((n) => n.id === active)?.label ?? "";
+  const label = fixedLabel ?? navItems.find((n) => n.id === active)?.label ?? "";
   const ring = useRef<SVGCircleElement>(null);
   const slot = useRef<HTMLSpanElement>(null);
   const lastLabel = useRef("");

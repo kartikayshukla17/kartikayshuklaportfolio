@@ -57,7 +57,8 @@ export const account = pgTable("account", {
  * the likes feature's own rateLimits table below: different shape (key/count/lastRequest, epoch ms).
  */
 export const rateLimit = pgTable("rateLimit", {
-  key: text("key").primaryKey(),
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
