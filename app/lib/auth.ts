@@ -172,32 +172,37 @@ export function planProfileUpdate(
   };
 }
 
-const BLOB_HOST_SUFFIX = ".public.blob.vercel-storage.com";
-
-/** A short https URL on our Vercel Blob store: the only kind of profile photo `user.image` may hold. */
-export function isBlobImageUrl(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 512) return false;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.hostname.endsWith(BLOB_HOST_SUFFIX);
-  } catch {
-    return false;
-  }
+/**
+ * Our Vercel Blob store's public host, from its read-write token (`vercel_blob_rw_<storeId>_<secret>`):
+ * `<storeid>.public.blob.vercel-storage.com`. Null when the token is missing or isn't in that
+ * shape, so isOwnAvatarUrl then accepts nothing.
+ */
+export function blobStoreHost(token: string | undefined): string | null {
+  const match = /^vercel_blob_rw_([A-Za-z0-9]+)_(\S+)$/.exec(token ?? "");
+  return match ? `${match[1].toLowerCase()}.public.blob.vercel-storage.com` : null;
 }
 
 /**
- * A Blob URL this user's own upload produced: `avatars/<userId>.webp` (or `.jpg`, the fallback for
+ * A photo URL this user's own upload to our store produced: https on exactly `storeHost` (see
+ * blobStoreHost; null accepts nothing), at `avatars/<userId>.webp` (or `.jpg`, the fallback for
  * browsers that can't encode WebP), or that pathname with the random suffix Blob adds
- * (`avatars/<userId>-<suffix>.webp`). The photo routes only store and delete URLs that pass, so
- * one account can never claim, or have deleted, another's photo.
+ * (`avatars/<userId>-<suffix>.webp`). Pinning the host matters: Blob enforces the upload's size
+ * and type limits only on tokens from our store, so a file in anyone else's store could be
+ * anything. The photo routes only store and delete URLs that pass, so one account can never
+ * claim, or have deleted, another's photo.
  */
-export function isOwnAvatarUrl(value: unknown, userId: string): value is string {
-  if (!isBlobImageUrl(value)) return false;
+export function isOwnAvatarUrl(value: unknown, userId: string, storeHost: string | null): value is string {
+  if (!storeHost || typeof value !== "string" || value.length > 512) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.host !== storeHost || url.username || url.password) return false;
   const prefix = `/avatars/${userId}`;
-  const { pathname } = new URL(value);
-  if (!pathname.startsWith(prefix)) return false;
-  const rest = pathname.slice(prefix.length);
-  return /^(-[A-Za-z0-9]+)?\.(webp|jpg)$/.test(rest);
+  if (!url.pathname.startsWith(prefix)) return false;
+  return /^(-[A-Za-z0-9]+)?\.(webp|jpg)$/.test(url.pathname.slice(prefix.length));
 }
 
 /**

@@ -2,7 +2,12 @@ import { del } from "@vercel/blob";
 import { eq } from "drizzle-orm";
 import type { Db } from "~/db/client";
 import { user } from "~/db/schema";
-import { isOwnAvatarUrl } from "./auth";
+import { blobStoreHost, isOwnAvatarUrl } from "./auth";
+
+/** Our Blob store's public host, from BLOB_READ_WRITE_TOKEN; null (accept no photo URL) without one. */
+export function ourBlobHost(): string | null {
+  return blobStoreHost(process.env.BLOB_READ_WRITE_TOKEN);
+}
 
 /**
  * Best effort: deletes `url` from Vercel Blob if it's one of this user's own uploads. A failure
@@ -11,7 +16,7 @@ import { isOwnAvatarUrl } from "./auth";
  * isn't ours — is left alone.
  */
 export async function deleteAvatarBlob(url: string | null | undefined, userId: string): Promise<void> {
-  if (!isOwnAvatarUrl(url, userId)) return;
+  if (!isOwnAvatarUrl(url, userId, ourBlobHost())) return;
   try {
     await del(url);
   } catch (err) {

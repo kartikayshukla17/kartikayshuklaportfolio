@@ -211,28 +211,33 @@ test("sanitizeProfileWrites never lets updateUser change image (the photo route 
   assert.equal("image" in sanitizeProfileWrites({ firstName: "A" }, cur), false);
 });
 
-test("isBlobImageUrl accepts only short https URLs on the Vercel Blob store", async () => {
-  const { isBlobImageUrl } = await import("./auth.ts");
-  assert.equal(isBlobImageUrl("https://abc123.public.blob.vercel-storage.com/avatars/x.webp"), true);
+test("blobStoreHost derives our store's public host from the read-write token", async () => {
+  const { blobStoreHost } = await import("./auth.ts");
+  assert.equal(blobStoreHost("vercel_blob_rw_AbC123xyz_s3cretTok3n"), "abc123xyz.public.blob.vercel-storage.com");
   for (const bad of [
-    null,
-    7,
+    undefined,
     "",
-    "http://abc.public.blob.vercel-storage.com/x",
-    "https://evil.com/x.png",
-    "https://public.blob.vercel-storage.com.evil.com/x",
-    "https://abc.public.blob.vercel-storage.com/" + "a".repeat(512),
+    "vercel_blob_rw_",
+    "vercel_blob_rw__secret",
+    "vercel_blob_rw_store", // no secret part
+    "vercel_blob_rw_store_",
+    "vercel_blob_client_store_secret",
+    "vercel_blob_rw_st.ore_secret",
+    "vercel_blob_rw_store_sec ret",
+    " vercel_blob_rw_store_secret",
   ]) {
-    assert.equal(isBlobImageUrl(bad), false, String(bad));
+    assert.equal(blobStoreHost(bad), null, String(bad));
   }
 });
 
-test("isOwnAvatarUrl matches only that user's avatar blobs", async () => {
+test("isOwnAvatarUrl matches only that user's avatar blobs on our store", async () => {
   const { isOwnAvatarUrl } = await import("./auth.ts");
-  const store = "https://abc123.public.blob.vercel-storage.com";
-  assert.equal(isOwnAvatarUrl(`${store}/avatars/u1-Xy9AbC.webp`, "u1"), true);
-  assert.equal(isOwnAvatarUrl(`${store}/avatars/u1.webp`, "u1"), true);
-  assert.equal(isOwnAvatarUrl(`${store}/avatars/u1-Xy9AbC.jpg`, "u1"), true); // JPEG fallback (Safari)
+  const host = "abc123.public.blob.vercel-storage.com";
+  const store = `https://${host}`;
+  assert.equal(isOwnAvatarUrl(`${store}/avatars/u1-Xy9AbC.webp`, "u1", host), true);
+  assert.equal(isOwnAvatarUrl(`${store}/avatars/u1.webp`, "u1", host), true);
+  assert.equal(isOwnAvatarUrl(`${store}/avatars/u1-Xy9AbC.jpg`, "u1", host), true); // JPEG fallback (Safari)
+  assert.equal(isOwnAvatarUrl(`https://ABC123.public.blob.vercel-storage.com/avatars/u1.webp`, "u1", host), true);
   for (const bad of [
     `${store}/avatars/u12-Xy9AbC.webp`, // another user whose id starts with "u1"
     `${store}/avatars/u2-Xy9AbC.webp`,
@@ -240,9 +245,25 @@ test("isOwnAvatarUrl matches only that user's avatar blobs", async () => {
     `${store}/avatars/u1-Xy9AbC.jpeg`,
     `${store}/other/u1-Xy9AbC.webp`,
     `${store}/avatars/u1-../x.webp`,
+    `${store}/avatars/u1-${"a".repeat(512)}.webp`,
+    `http://${host}/avatars/u1.webp`,
+    `https://${host}:8443/avatars/u1.webp`,
+    `https://user@${host}/avatars/u1.webp`,
+    "https://otherstore.public.blob.vercel-storage.com/avatars/u1-Xy9AbC.webp", // someone else's Blob store
+    `https://x${host}/avatars/u1.webp`,
+    `https://${host}.evil.com/avatars/u1.webp`,
     "https://evil.com/avatars/u1-Xy9AbC.webp",
     null,
+    7,
   ]) {
-    assert.equal(isOwnAvatarUrl(bad, "u1"), false, String(bad));
+    assert.equal(isOwnAvatarUrl(bad, "u1", host), false, String(bad));
   }
+});
+
+test("isOwnAvatarUrl accepts nothing when the store is unknown (token missing or malformed)", async () => {
+  const { blobStoreHost, isOwnAvatarUrl } = await import("./auth.ts");
+  const url = "https://abc123.public.blob.vercel-storage.com/avatars/u1-Xy9AbC.webp";
+  assert.equal(isOwnAvatarUrl(url, "u1", null), false);
+  assert.equal(isOwnAvatarUrl(url, "u1", blobStoreHost(undefined)), false);
+  assert.equal(isOwnAvatarUrl(url, "u1", blobStoreHost("not-a-token")), false);
 });
