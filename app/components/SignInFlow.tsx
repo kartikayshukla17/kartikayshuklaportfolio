@@ -103,6 +103,16 @@ export function SignInFlow({
     return () => clearInterval(id);
   }, [resendIn]);
 
+  // Set once the step has changed: later steps fade in, the first one the reader sees doesn't.
+  const [prevStep, setPrevStep] = useState(step);
+  const [stepped, setStepped] = useState(false);
+  if (step !== prevStep) {
+    setPrevStep(step);
+    setStepped(true);
+  }
+  // Each step is its own <form> (key), so the entrance runs on every change.
+  const formProps = { ref: formRef, className: "auth", noValidate: true, "data-stepped": stepped || undefined };
+
   // On a step change (not on first render: the account page shouldn't grab focus on load).
   const firstRender = useRef(true);
   useEffect(() => {
@@ -284,36 +294,40 @@ export function SignInFlow({
 
   if (step === "code") {
     return (
-      <form ref={formRef} className="auth" onSubmit={verifyCode} noValidate>
-        <p className="auth__line">Code sent to {trimmedEmail}</p>
-        <div className="auth__otp-row">
-          <input
-            id={fieldId("otp")}
-            data-autofocus
-            className="field auth__otp"
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={otp}
-            onChange={(e) => {
-              setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
-              if (verifyError === "short") setVerifyError(null);
-            }}
-            aria-label="6-digit code"
-            aria-invalid={verifyError ? true : undefined}
-            aria-describedby={errorId}
-          />
-          <button
-            type="button"
-            className="ilink-btn"
-            onClick={resend}
-            disabled={resendIn > 0 || sending}
-            aria-busy={sending || undefined}
-          >
-            {resendIn > 0 ? `Resend in ${resendIn}s` : sending ? "Resending…" : "Resend"}
-          </button>
+      <form key={step} {...formProps} onSubmit={verifyCode}>
+        <div className="auth__field">
+          <label htmlFor={fieldId("otp")}>6-digit code</label>
+          <div className="auth__otp-row">
+            <input
+              id={fieldId("otp")}
+              data-autofocus
+              className="field auth__otp"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={otp}
+              onChange={(e) => {
+                setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
+                if (verifyError === "short") setVerifyError(null);
+              }}
+              aria-invalid={verifyError ? true : undefined}
+              aria-describedby={`${fieldId("otp-hint")} ${errorId}`}
+            />
+            <button
+              type="button"
+              className="ilink-btn"
+              onClick={resend}
+              disabled={resendIn > 0 || sending}
+              aria-busy={sending || undefined}
+            >
+              {resendIn > 0 ? `Resend in ${resendIn}s` : sending ? "Resending…" : "Resend"}
+            </button>
+          </div>
+          <p id={fieldId("otp-hint")} className="auth__hint">
+            Sent to <bdi>{trimmedEmail}</bdi>
+          </p>
         </div>
         <p id={errorId} className="auth__error" role="alert">
           {verifyError === "short" && "Enter the 6-digit code from the email."}
@@ -337,7 +351,7 @@ export function SignInFlow({
 
   if (step === "profile") {
     return (
-      <form ref={formRef} className="auth" onSubmit={saveProfile} noValidate>
+      <form key={step} {...formProps} onSubmit={saveProfile}>
         <div className="auth__grid">
           <div className="auth__field">
             <label htmlFor={fieldId("firstName")}>First name</label>
@@ -444,7 +458,7 @@ export function SignInFlow({
   }
 
   return (
-    <form ref={formRef} className="auth" onSubmit={sendCode} noValidate>
+    <form key={step} {...formProps} onSubmit={sendCode}>
       <div className="auth__field">
         <label htmlFor={fieldId("email")}>Email</label>
         <input
@@ -459,10 +473,10 @@ export function SignInFlow({
           aria-invalid={showEmailMissing || undefined}
           aria-describedby={`${fieldId("email-hint")} ${errorId}`}
         />
+        <p id={fieldId("email-hint")} className="auth__hint">
+          No password. We email you a 6-digit code.
+        </p>
       </div>
-      <p id={fieldId("email-hint")} className="auth__line">
-        No password. We email you a 6-digit code.
-      </p>
 
       {/* Honeypot: people never see or reach it */}
       <input

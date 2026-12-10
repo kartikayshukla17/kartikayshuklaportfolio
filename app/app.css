@@ -748,24 +748,59 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   overscroll-behavior: contain;
 }
 .signin::backdrop { background: rgba(24, 25, 27, 0.4); }
+/* Opens from 0.98 over 350ms, closes to 0.99 over 150ms. display and overlay hold it in the top
+   layer while it fades out; browsers that can't transition overlay just close it at once. */
+.signin {
+  opacity: 0;
+  scale: 0.99;
+  transition:
+    opacity 150ms var(--ease-out),
+    scale 150ms var(--ease-out),
+    display 150ms allow-discrete,
+    overlay 150ms allow-discrete;
+}
+.signin[open] { opacity: 1; scale: 1; transition-duration: 350ms; }
+.signin::backdrop {
+  opacity: 0;
+  transition:
+    opacity 150ms var(--ease-out),
+    display 150ms allow-discrete,
+    overlay 150ms allow-discrete;
+}
+.signin[open]::backdrop { opacity: 1; transition-duration: 350ms; }
+@starting-style {
+  .signin[open] { opacity: 0; scale: 0.98; }
+  .signin[open]::backdrop { opacity: 0; }
+}
+/* The step's height, animated when a step swaps or an error line appears. The measured inner box
+   carries 4px of padding on every side (cancelled by the sizer's margin), so focus rings, which
+   reach 4px out, stay clear of the clip. */
+.signin__sizer {
+  margin: -4px;
+  overflow: hidden;
+  transition: height 300ms var(--ease-swap);
+}
+.signin__measure { padding: 4px; }
 .signin .auth { max-width: none; }
 .signin__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.signin__title { font-size: 1.125rem; font-weight: 500; line-height: 1.4; color: var(--ink); }
+.signin__title { font-size: 1.125rem; font-weight: 500; line-height: 1.4; color: var(--ink); text-wrap: balance; }
 .signin__close {
   flex: none;
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
-  margin: -6px -6px 0 0;
+  margin-block-start: -6px;
+  margin-inline-end: -6px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  transition: color var(--m-out) var(--ease), background-color var(--m-out) var(--ease), transform var(--m-out) var(--ease);
 }
-.signin__close:hover { background: var(--surface); color: var(--ink); }
+.signin__close:active { transform: scale(0.96); transition-duration: var(--m-press); }
 /* keep the round shape under the site-wide focus ring (which sets a 6px radius) */
 .signin__close:focus-visible { border-radius: 50%; }
 
@@ -834,17 +869,38 @@ textarea.field {
 .auth__check input { margin: 0; accent-color: var(--accent); }
 
 .auth__line { color: var(--ink-2); }
-.auth__otp-row { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+/* helper text under a field: a step below the input's own 16px, tight to the field it explains */
+.auth__hint { margin-top: 8px; font-size: 0.875rem; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.auth__hint bdi { color: var(--ink); font-weight: 500; }
+/* link buttons in a form match the 14px primary button beside them, not the 17px body */
+.auth .ilink-btn { font-size: 0.875rem; }
+.auth__otp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.auth__otp-row .ilink-btn { font-variant-numeric: tabular-nums; }
+/* Six digits plus their tracking, plus the padding and border. letter-spacing also trails the last
+   digit, so text-indent adds the same on the left to keep the code centred. line-height 1.2 keeps
+   the box the height of the other fields. */
 .auth__otp {
-  width: 8ch;
+  width: calc(6ch + 6 * 0.3em + 0.3em + 30px);
+  max-width: 100%;
   font-family: var(--mono);
   font-size: 1.25rem;
+  line-height: 1.2;
   letter-spacing: 0.3em;
+  text-indent: 0.3em;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .auth__error:empty { display: none; }
 .auth__error { margin-top: 16px; font-size: 0.875rem; line-height: 1.5; color: var(--error); }
+@keyframes auth-fade { from { opacity: 0; } }
+@keyframes auth-step-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* display: none → block restarts it each time an error appears */
+  .auth__error:not(:empty) { animation: auth-fade 150ms var(--ease-out) both; }
+  /* a new step, never the first one the reader sees */
+  .auth[data-stepped] { animation: auth-step-in 200ms var(--ease-out) both; }
+}
 .auth__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 20px; }
 .auth__privacy { margin-top: 16px; font-size: 0.8125rem; color: var(--muted); }
 .auth__status { margin-top: 32px; color: var(--ink-2); }
@@ -1341,6 +1397,7 @@ textarea.field {
   .topic:hover input:checked + span { color: var(--btn-ink); }
 
   .icon-link:hover { color: var(--ink); background: var(--surface); transition-duration: var(--m-in); }
+  .signin__close:hover { color: var(--ink); background: var(--surface); transition-duration: var(--m-in); }
 }
 .ilink:focus-visible, .ilink-btn:focus-visible { background-size: 100% 1px, 100% 1px; }
 .work__row:focus-visible,
