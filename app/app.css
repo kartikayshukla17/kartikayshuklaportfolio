@@ -701,16 +701,48 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .post__home-line { margin-top: 8px; font-size: 0.875rem; color: var(--muted); }
 .post__author-projects { margin-top: 8px; font-size: 0.875rem; color: var(--muted); }
 
-/* ---------- Comment sign-up / sign-in (CommentAuth.tsx) ---------- */
+/* ---------- Sign-in (SignInFlow.tsx, inline on /account or in SignInDialog.tsx) ---------- */
 .auth { max-width: 28em; }
 .auth__field { margin-bottom: 16px; }
 .auth__grid { display: grid; gap: 16px; margin-bottom: 20px; }
 .auth__grid .auth__field { margin-bottom: 0; }
-@container compose (min-width: 30em) {
-  .auth__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* a returning reader only needs the email: let it take the whole row */
-  .auth__grid > .auth__field:only-child { grid-column: 1 / -1; }
+.auth__handle { margin-bottom: 16px; }
+
+/* The sign-in window. Native <dialog>: showModal() centres it in the top layer. */
+.signin {
+  width: min(28rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
+.signin::backdrop { background: rgba(24, 25, 27, 0.4); }
+.signin .auth { max-width: none; }
+.signin__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.signin__title { font-size: 1.125rem; font-weight: 500; line-height: 1.4; color: var(--ink); }
+.signin__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -6px -6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.signin__close:hover { background: var(--surface); color: var(--ink); }
+/* keep the round shape under the site-wide focus ring (which sets a 6px radius) */
+.signin__close:focus-visible { border-radius: 50%; }
 
 /* ---------- Form fields: one style for every text input, select and textarea ---------- */
 .auth__field label,
@@ -811,10 +843,8 @@ textarea.field {
 
 .comments--replies { margin: 16px 0 0; padding-left: 24px; border-left: 1px solid var(--line-strong); }
 
-/* Writing a comment: set apart from the thread by space alone.
-   A container, so the sign-up fields pair up only when the column has room for two. */
-.comments__compose { margin-top: 48px; container: compose / inline-size; }
-.comments__compose .auth,
+/* Writing a comment: set apart from the thread by space alone. */
+.comments__compose { margin-top: 48px; }
 .comments__compose .comment-box { max-width: 36em; }
 .comments__compose .auth__status { margin: 0 0 12px; }
 

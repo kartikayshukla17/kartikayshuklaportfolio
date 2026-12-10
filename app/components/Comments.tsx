@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
 import { clearDraft, readDraft, writeDraft } from "~/lib/commentDraft";
 import { MAX_COMMENT_LENGTH, linkifyAndEscape, relativeTime, validateCommentText } from "~/lib/comments";
+import { NETWORK_FAILED, POST_FAILED, nextStep, postAfterSignIn, type Step } from "~/lib/signInFlow";
 import { PrimaryButton } from "./PrimaryButton";
+import { SignInDialog } from "./SignInDialog";
 
 type Comment = {
   id: string;
@@ -23,10 +25,11 @@ function charactersLeft(text: string): string {
 /**
  * The static HTML has no comments (the page is prerendered), so this starts empty and fetches
  * after the page appears, same as LikeButton. Everyone sees the comment box; the draft is kept in
- * localStorage, and posting without a session (or with an unfinished profile) asks to sign in
- * instead, keeping the draft. Kartikay
- * (the only admin) additionally sees Reply and Delete on every comment — the server re-checks
- * ADMIN_EMAIL on every such request, so these buttons are a convenience, not the real gate.
+ * localStorage, and posting without a session (or with an unfinished profile) opens the sign-in
+ * dialog instead; once it signs someone in, the draft posts by itself. The draft is cleared only
+ * after the server accepts it. Kartikay (the only admin) additionally sees Reply and Delete on
+ * every comment — the server re-checks ADMIN_EMAIL on every such request, so these buttons are a
+ * convenience, not the real gate.
  */
 export function Comments({ slug }: { slug: string }) {
   const { data: session, isPending } = authClient.useSession();
@@ -36,6 +39,11 @@ export function Comments({ slug }: { slug: string }) {
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signIn, setSignIn] = useState<{ open: boolean; startAt?: Step }>({ open: false });
+  // The latest draft, for code that runs after an await (typing can continue during a request).
+  const draftRef = useRef("");
+  draftRef.current = draft;
+  const postButtonRef = useRef<HTMLButtonElement>(null);
 
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
@@ -68,8 +76,9 @@ export function Comments({ slug }: { slug: string }) {
   }, [slug, loadAttempt]);
 
   // The page is prerendered, so the saved draft can only be read once we're in the browser.
+  // Anything typed before this runs wins over the saved copy.
   useEffect(() => {
-    setDraft(readDraft(window.localStorage, slug));
+    setDraft((d) => d || readDraft(window.localStorage, slug));
   }, [slug]);
 
   const reload = () => setLoadAttempt((n) => n + 1);
@@ -79,8 +88,40 @@ export function Comments({ slug }: { slug: string }) {
     writeDraft(window.localStorage, slug, text);
   }
 
-  // Task 6's sign-in dialog opens here.
-  function requestSignIn(): void {}
+  function requestSignIn(startAt?: Step): void {
+    setError(null);
+    setSignIn({ open: true, startAt });
+  }
+
+  /** Clears the box and the saved copy, unless the reader has typed something new since `posted`. */
+  function clearPosted(posted: string) {
+    if (draftRef.current !== posted) return;
+    setDraft("");
+    clearDraft(window.localStorage, slug);
+  }
+
+  /** The dialog signed someone in: post the saved draft, then close. On failure the draft stays. */
+  async function postSavedDraft() {
+    const text = draftRef.current;
+    setPosting(true);
+    const result = await postAfterSignIn(() =>
+      fetch(`/api/posts/${slug}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      }),
+    );
+    if (result.ok) {
+      setComments((prev) => [...(prev ?? []), result.comment as Comment]);
+      clearPosted(text);
+      setError(null);
+    } else {
+      setError(result.message);
+    }
+    // Same batch: the Post button is enabled again by the time focus returns to it.
+    setPosting(false);
+    setSignIn({ open: false });
+  }
 
   async function post(e: React.FormEvent) {
     e.preventDefault();
@@ -91,32 +132,38 @@ export function Comments({ slug }: { slug: string }) {
       setError(validationError === "empty" ? "Write something first." : "Keep it under 2,000 characters.");
       return;
     }
-    if (!session?.user) {
-      requestSignIn();
+    // Signed out → email; signed in with an unfinished profile → straight to the profile step.
+    const step = nextStep(session);
+    if (step !== "done") {
+      requestSignIn(step);
       return;
     }
+    const text = draft;
     setPosting(true);
     setError(null);
     try {
       const res = await fetch(`/api/posts/${slug}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: draft }),
+        body: JSON.stringify({ text }),
       });
       const data = await res.json();
       if (!res.ok) {
-        if (res.status === 401 || (res.status === 403 && data.code === "profile-incomplete")) {
-          requestSignIn();
+        if (res.status === 401) {
+          requestSignIn("email");
           return;
         }
-        setError(res.status === 429 ? data.error : "Couldn’t post that. Try again.");
+        if (res.status === 403 && data.code === "profile-incomplete") {
+          requestSignIn("profile");
+          return;
+        }
+        setError(res.status === 429 ? data.error : POST_FAILED);
         return;
       }
       setComments((prev) => [...(prev ?? []), data.comment]);
-      setDraft("");
-      clearDraft(window.localStorage, slug);
+      clearPosted(text);
     } catch {
-      setError("Couldn’t reach the server. Check your connection and try again.");
+      setError(NETWORK_FAILED);
     } finally {
       setPosting(false);
     }
@@ -167,6 +214,8 @@ export function Comments({ slug }: { slug: string }) {
   }
 
   const isAdmin = !!session?.user && !session.user.handle.includes(".");
+  // An unfinished profile still has its placeholder handle (new.…): nothing to show as yet.
+  const profileComplete = nextStep(session) === "done";
   const now = new Date();
   const topLevel = comments?.filter((c) => c.parentId === null) ?? [];
   const visibleCount = comments?.filter((c) => !c.deleted).length ?? 0;
@@ -318,7 +367,7 @@ export function Comments({ slug }: { slug: string }) {
       )}
 
       <div className="comments__compose">
-        {session?.user && (
+        {session?.user && profileComplete && (
           <p className="auth__status">
             Commenting as <strong>{session.user.handle}</strong> ·{" "}
             <a className="ilink" href="/account">
@@ -348,7 +397,7 @@ export function Comments({ slug }: { slug: string }) {
             <span id="comment-count" className="comment-box__count">
               {charactersLeft(draft)}
             </span>
-            <PrimaryButton type="submit" disabled={posting || isPending} busy={posting}>
+            <PrimaryButton ref={postButtonRef} type="submit" disabled={posting || isPending} busy={posting}>
               {posting ? "Posting…" : "Post"}
             </PrimaryButton>
           </div>
@@ -357,6 +406,14 @@ export function Comments({ slug }: { slug: string }) {
           </p>
         </form>
       </div>
+
+      <SignInDialog
+        open={signIn.open}
+        startAt={signIn.startAt}
+        onClose={() => setSignIn({ open: false })}
+        onSignedIn={postSavedDraft}
+        returnFocusRef={postButtonRef}
+      />
     </section>
   );
 }

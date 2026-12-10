@@ -46,6 +46,14 @@ export default function Privacy() {
               <li>Whether you asked to be emailed about new posts.</li>
               <li>The text of any comment you post, and when you posted it.</li>
             </ul>
+            <p>
+              An account is created as soon as you verify your email, even if you stop before
+              finishing your profile. Delete it any time from{" "}
+              <a className="ilink" href="/account">
+                your account page
+              </a>
+              .
+            </p>
 
             <h2>Why the handle is public</h2>
             <p>Comments need some name to read by, and the email can't be it — showing an email
@@ -54,7 +62,7 @@ export default function Privacy() {
 
             <h2>18 or older</h2>
             <p>Commenting is for adults. The checkbox is the only thing asked — no birth date, no ID.
-              Without it, no sign-in code is sent.</p>
+              Without it, your profile isn’t finished and you can’t comment.</p>
 
             <h2>Emails</h2>
             <p>Every email comes from signing up or commenting, never from anything else:</p>

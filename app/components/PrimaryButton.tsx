@@ -1,7 +1,8 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { PixelRipple } from "./PixelRipple";
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
+// With ref: React 19 passes it as a prop, and the spread below puts it on the <button>.
+type Props = ComponentPropsWithRef<"button"> & {
   /** A request is running: shows the progress cursor and tells assistive tech the button is busy. */
   busy?: boolean;
 };

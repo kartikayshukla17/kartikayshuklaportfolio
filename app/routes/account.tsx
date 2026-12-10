@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { CommentAuth } from "~/components/CommentAuth";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
 import { PrimaryButton } from "~/components/PrimaryButton";
 import { SelectField } from "~/components/SelectField";
+import { SignInFlow } from "~/components/SignInFlow";
 import { buildHandle } from "~/lib/auth";
 import { authClient } from "~/lib/auth-client";
+import { nextStep } from "~/lib/signInFlow";
 
 type Role = "" | "student" | "professional";
 
@@ -30,7 +31,7 @@ export default function Account() {
           <h1 className="post__title">Account</h1>
           {accountDeleted ? (
             <p className="auth__status">Your account has been deleted. Thanks for reading.</p>
-          ) : isPending ? null : session?.user ? (
+          ) : isPending ? null : nextStep(session) === "done" && session?.user ? (
             <>
               <EditProfile key={session.user.id} user={session.user} />
               <DeleteAccount email={session.user.email} onDeleted={() => setAccountDeleted(true)} />
@@ -41,12 +42,19 @@ export default function Account() {
               </p>
             </>
           ) : (
-            <section aria-labelledby="account-signin-h">
-              <h2 id="account-signin-h" className="label">
-                Sign in to manage your account
-              </h2>
-              <CommentAuth />
-            </section>
+            // Signed out, or signed in with an unfinished profile. One SignInFlow in one place, so
+            // it keeps its state (the email, for the company guess) when verifying signs you in.
+            <>
+              <section aria-labelledby="account-signin-h">
+                <h2 id="account-signin-h" className="label">
+                  {session?.user ? "Finish your profile" : "Sign in to manage your account"}
+                </h2>
+                <SignInFlow mode="inline" onDone={() => {}} />
+              </section>
+              {session?.user && (
+                <DeleteAccount email={session.user.email} onDeleted={() => setAccountDeleted(true)} />
+              )}
+            </>
           )}
         </article>
       </main>

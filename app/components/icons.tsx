@@ -14,6 +14,7 @@ import {
   HeartSolidIcon as PikaHeartSolid,
   LinkedinIcon as PikaLinkedin,
   MoonIcon as PikaMoon,
+  MultipleCrossCancelIcon,
   SunIcon as PikaSun,
 } from "@pikaicons/core-free";
 
@@ -69,4 +70,9 @@ export function HeartIcon({ filled = false, size = 16 }: { filled?: boolean; siz
   ) : (
     <PikaIcon icon={PikaHeart} size={size} strokeWidth={stroke(2, size)} className="icon-heart" />
   );
+}
+
+/** Close (×) for dialogs. 1.5px, like the chevron. */
+export function CloseIcon({ size = 20 }: { size?: number }) {
+  return <PikaIcon icon={MultipleCrossCancelIcon} size={size} strokeWidth={stroke(1.5, size)} className="icon-close" />;
 }
