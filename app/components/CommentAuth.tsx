@@ -1,12 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
 import { companyFromEmailDomain, isValidEmail } from "~/lib/auth";
+import { describeErrors } from "~/lib/contact";
+import { PrimaryButton } from "./PrimaryButton";
+import { SelectField } from "./SelectField";
 
 type Role = "" | "student" | "professional";
 type Profile = { email: string; firstName: string; role: Role; company: string; wantsNewPosts: boolean };
+type Field = "email" | "firstName" | "role" | "company" | "isAdult";
 
 const CACHE_KEY = "comment-profile";
 const RESEND_SECONDS = 30;
+
+const FIELD_IDS: Record<Field, string> = {
+  email: "a-email",
+  firstName: "a-first-name",
+  role: "a-role",
+  company: "a-company",
+  isAdult: "a-adult",
+};
 
 function readCache(): Profile | null {
   try {
@@ -29,6 +41,10 @@ function writeCache(profile: Profile) {
  * Sign-up / sign-in for comments (Better Auth email-OTP). A browser that has signed up before
  * skips straight to an email + code form by matching the typed email against a locally cached
  * profile — the server is never asked whether an email is registered, so that fact never leaks.
+ *
+ * The buttons stay enabled and the form is checked on submit, so it can say what's still missing
+ * instead of greying out with no reason. Renders nothing once signed in; the parent shows who is
+ * signed in.
  */
 export function CommentAuth() {
   const { data: session, isPending } = authClient.useSession();
@@ -43,13 +59,16 @@ export function CommentAuth() {
   const [isAdult, setIsAdult] = useState(false);
   const [wantsNewPosts, setWantsNewPosts] = useState(false);
   const [honeypot, setHoneypot] = useState(false);
+  const [attempted, setAttempted] = useState(false);
 
   const [stage, setStage] = useState<"form" | "code">("form");
   const [otp, setOtp] = useState("");
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [sendError, setSendError] = useState<"invalid" | "network" | null>(null);
-  const [verifyError, setVerifyError] = useState<"expired" | "wrong" | "too-many" | "network" | null>(null);
+  const [verifyError, setVerifyError] = useState<"short" | "expired" | "wrong" | "too-many" | "network" | null>(
+    null,
+  );
   const [resendIn, setResendIn] = useState(0);
   const otpRef = useRef<HTMLInputElement>(null);
 
@@ -84,9 +103,19 @@ export function CommentAuth() {
     if (!companyTouched) setCompany(value === "student" ? "" : (companyFromEmailDomain(email) ?? ""));
   }
 
-  const canSend =
-    isValidEmail(trimmedEmail) &&
-    (known || (isAdult && firstName.trim() !== "" && role !== "" && company.trim() !== ""));
+  // In form order, so the first one is where focus goes.
+  const missing: { field: Field; need: string }[] = [];
+  if (!trimmedEmail) missing.push({ field: "email", need: "your email" });
+  else if (!isValidEmail(trimmedEmail)) missing.push({ field: "email", need: "an email address with an @ and a domain" });
+  if (!known) {
+    if (!firstName.trim()) missing.push({ field: "firstName", need: "your first name" });
+    if (!role) missing.push({ field: "role", need: "whether you’re a student or working" });
+    if (!company.trim())
+      missing.push({ field: "company", need: role === "student" ? "your college" : "your company" });
+    if (!isAdult) missing.push({ field: "isAdult", need: "a tick to confirm you’re 18 or older" });
+  }
+  const showMissing = attempted && missing.length > 0;
+  const isMissing = (field: Field) => (showMissing && missing.some((m) => m.field === field)) || undefined;
 
   async function requestCode() {
     setSending(true);
@@ -115,7 +144,12 @@ export function CommentAuth() {
       setResendIn(RESEND_SECONDS);
       return;
     }
-    if (!canSend || sending) return;
+    if (sending) return;
+    setAttempted(true);
+    if (missing.length > 0) {
+      document.getElementById(FIELD_IDS[missing[0].field])?.focus();
+      return;
+    }
     if (await requestCode()) setStage("code");
   }
 
@@ -126,7 +160,12 @@ export function CommentAuth() {
 
   async function verifyCode(e: React.FormEvent) {
     e.preventDefault();
-    if (verifying || otp.length !== 6) return;
+    if (verifying) return;
+    if (otp.length !== 6) {
+      setVerifyError("short");
+      otpRef.current?.focus();
+      return;
+    }
     setVerifying(true);
     setVerifyError(null);
     const profile: Profile = known
@@ -164,26 +203,7 @@ export function CommentAuth() {
     setVerifyError(null);
   }
 
-  async function signOut() {
-    await authClient.signOut();
-  }
-
-  if (!mounted || isPending) return null;
-
-  if (session?.user) {
-    return (
-      <p className="auth__status">
-        Commenting as <strong>{session.user.handle}</strong> ·{" "}
-        <a className="ilink" href="/account">
-          Edit profile
-        </a>{" "}
-        ·{" "}
-        <button type="button" className="ilink-btn" onClick={signOut}>
-          Sign out
-        </button>
-      </p>
-    );
-  }
+  if (!mounted || isPending || session?.user) return null;
 
   if (stage === "code") {
     return (
@@ -192,32 +212,42 @@ export function CommentAuth() {
         <div className="auth__otp-row">
           <input
             ref={otpRef}
-            className="auth__otp"
+            className="field auth__otp"
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
             autoComplete="one-time-code"
             maxLength={6}
             value={otp}
-            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            onChange={(e) => {
+              setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
+              if (verifyError === "short") setVerifyError(null);
+            }}
             aria-label="6-digit code"
             aria-invalid={verifyError ? true : undefined}
             aria-describedby="auth-error"
           />
-          <button type="button" className="ilink-btn" onClick={resend} disabled={resendIn > 0 || sending}>
+          <button
+            type="button"
+            className="ilink-btn"
+            onClick={resend}
+            disabled={resendIn > 0 || sending}
+            aria-busy={sending || undefined}
+          >
             {resendIn > 0 ? `Resend in ${resendIn}s` : sending ? "Resending…" : "Resend"}
           </button>
         </div>
         <p id="auth-error" className="auth__error" role="alert">
+          {verifyError === "short" && "Enter the 6-digit code from the email."}
           {verifyError === "expired" && "That code expired. Request a new one."}
           {verifyError === "wrong" && "That code's wrong. Check it and try again."}
           {verifyError === "too-many" && "Too many wrong tries. Request a new code."}
           {verifyError === "network" && "Couldn’t reach the server. Check your connection and try again."}
         </p>
         <div className="auth__actions">
-          <button className="btn btn--primary" type="submit" disabled={verifying || otp.length !== 6}>
+          <PrimaryButton type="submit" disabled={verifying} busy={verifying}>
             {verifying ? "Checking…" : "Verify"}
-          </button>
+          </PrimaryButton>
           <button type="button" className="ilink-btn" onClick={useDifferentEmail}>
             Use a different email
           </button>
@@ -233,59 +263,87 @@ export function CommentAuth() {
 
   return (
     <form className="auth" onSubmit={sendCode} noValidate>
-      <div className="auth__field">
-        <label htmlFor="a-email">Email</label>
-        <input
-          id="a-email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => handleEmailChange(e.target.value)}
-          placeholder="you@company.com"
-        />
+      <div className="auth__grid">
+        <div className="auth__field">
+          <label htmlFor="a-email">Email</label>
+          <input
+            id="a-email"
+            className="field"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => handleEmailChange(e.target.value)}
+            placeholder="you@company.com"
+            aria-invalid={isMissing("email")}
+            aria-describedby="auth-error"
+          />
+        </div>
+
+        {!known && (
+          <>
+            <div className="auth__field">
+              <label htmlFor="a-first-name">First name</label>
+              <input
+                id="a-first-name"
+                className="field"
+                type="text"
+                autoComplete="given-name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="Priya"
+                aria-invalid={isMissing("firstName")}
+                aria-describedby="auth-error"
+              />
+            </div>
+
+            <div className="auth__field">
+              <label htmlFor="a-role">I’m a</label>
+              <SelectField
+                id="a-role"
+                value={role}
+                onChange={(e) => handleRoleChange(e.target.value as Role)}
+                aria-invalid={isMissing("role")}
+                aria-describedby="auth-error"
+              >
+                <option value="" disabled>
+                  Choose one
+                </option>
+                <option value="student">Student</option>
+                <option value="professional">Working professional</option>
+              </SelectField>
+            </div>
+
+            <div className="auth__field">
+              <label htmlFor="a-company">{role === "student" ? "College" : "Company"}</label>
+              <input
+                id="a-company"
+                className="field"
+                type="text"
+                value={company}
+                onChange={(e) => {
+                  setCompanyTouched(true);
+                  setCompany(e.target.value);
+                }}
+                placeholder={role === "student" ? "IIT Delhi" : "Stripe"}
+                aria-invalid={isMissing("company")}
+                aria-describedby="auth-error"
+              />
+            </div>
+          </>
+        )}
       </div>
 
       {!known && (
         <>
-          <div className="auth__field">
-            <label htmlFor="a-first-name">First name</label>
-            <input
-              id="a-first-name"
-              type="text"
-              autoComplete="given-name"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              placeholder="Priya"
-            />
-          </div>
-
-          <div className="auth__field">
-            <label htmlFor="a-role">I’m a</label>
-            <select id="a-role" value={role} onChange={(e) => handleRoleChange(e.target.value as Role)}>
-              <option value="" disabled>
-                Choose one
-              </option>
-              <option value="student">Student</option>
-              <option value="professional">Working professional</option>
-            </select>
-          </div>
-
-          <div className="auth__field">
-            <label htmlFor="a-company">{role === "student" ? "College" : "Company"}</label>
-            <input
-              id="a-company"
-              type="text"
-              value={company}
-              onChange={(e) => {
-                setCompanyTouched(true);
-                setCompany(e.target.value);
-              }}
-              placeholder={role === "student" ? "IIT Delhi" : "Stripe"}
-            />
-          </div>
-
           <label className="auth__check">
-            <input type="checkbox" checked={isAdult} onChange={(e) => setIsAdult(e.target.checked)} />
+            <input
+              id="a-adult"
+              type="checkbox"
+              checked={isAdult}
+              onChange={(e) => setIsAdult(e.target.checked)}
+              aria-invalid={isMissing("isAdult")}
+              aria-describedby="auth-error"
+            />
             I’m 18 or older
           </label>
           <label className="auth__check">
@@ -312,14 +370,15 @@ export function CommentAuth() {
       />
 
       <p id="auth-error" className="auth__error" role="alert">
-        {sendError === "invalid" && "Couldn’t send a code to that address. Check it and try again."}
-        {sendError === "network" && "Couldn’t reach the server. Check your connection and try again."}
+        {showMissing && describeErrors(missing)}
+        {!showMissing && sendError === "invalid" && "Couldn’t send a code to that address. Check it and try again."}
+        {!showMissing && sendError === "network" && "Couldn’t reach the server. Check your connection and try again."}
       </p>
 
       <div className="auth__actions">
-        <button className="btn btn--primary" type="submit" disabled={!canSend || sending}>
+        <PrimaryButton type="submit" disabled={sending} busy={sending}>
           {sending ? "Sending…" : "Send code"}
-        </button>
+        </PrimaryButton>
       </div>
       <p className="auth__privacy">
         <a className="ilink" href="/privacy">

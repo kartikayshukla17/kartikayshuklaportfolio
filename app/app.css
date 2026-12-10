@@ -414,7 +414,10 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   cursor: pointer;
   transition: background-size var(--m-out) var(--ease);
 }
-.ilink-btn:disabled { opacity: 0.6; cursor: progress; }
+.ilink-btn:disabled { opacity: 0.6; cursor: default; }
+.ilink-btn[aria-busy="true"] { cursor: progress; }
+/* the confirming half of a destructive action */
+.ilink-btn--danger { color: var(--error); }
 
 /* ---------- Dots divider ---------- */
 .dots {
@@ -487,7 +490,8 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 .work__meta,
 .index__meta,
-.journey__year {
+.journey__year,
+.post__meta {
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.4;
@@ -641,16 +645,12 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   text-wrap: balance;
 }
 
-.post__meta {
-  margin-top: 12px;
-  font-family: var(--mono);
-  font-size: 0.8125rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
+.post__meta { margin-top: 12px; white-space: normal; }
 
 .post__body { margin-top: 40px; }
+/* Plain markdown links ([text](url)) have no class to hang styling on, so the body gives every
+   link in it this treatment directly — otherwise `a { color: inherit }` leaves them invisible. */
+.post__body a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); }
 .post__body h2 { margin-top: 2.2em; font-size: 1.1875rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
 .post__body h3 { margin-top: 1.8em; font-size: 1.0625rem; font-weight: 600; line-height: 1.5; color: var(--ink); }
 .post__body ul, .post__body ol { margin-top: 1.1em; padding-left: 1.3em; }
@@ -681,25 +681,10 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   outline-offset: -1px;
 }
 
-.like {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 32px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: color var(--m-out) var(--ease), background-color var(--m-out) var(--ease);
-}
-.like[aria-pressed="true"] { color: var(--accent); }
-.like:not(:disabled):active { transform: scale(0.96); transition-duration: var(--m-press); }
-.like:disabled { cursor: progress; }
-.icon-heart { flex: none; }
+/* a .btn--secondary: the press, hover and busy cursor come from there */
+.like { margin-top: 32px; font-variant-numeric: tabular-nums; }
+.like .icon-heart { flex: none; color: var(--muted); transition: color var(--m-out) var(--ease); }
+.like[aria-pressed="true"] .icon-heart { color: var(--accent); }
 
 .post__author {
   display: flex;
@@ -713,7 +698,17 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 /* ---------- Comment sign-up / sign-in (CommentAuth.tsx) ---------- */
 .auth { max-width: 28em; }
 .auth__field { margin-bottom: 16px; }
-.auth__field label {
+.auth__grid { display: grid; gap: 16px; margin-bottom: 20px; }
+.auth__grid .auth__field { margin-bottom: 0; }
+@container compose (min-width: 30em) {
+  .auth__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* a returning reader only needs the email: let it take the whole row */
+  .auth__grid > .auth__field:only-child { grid-column: 1 / -1; }
+}
+
+/* ---------- Form fields: one style for every text input, select and textarea ---------- */
+.auth__field label,
+.letter__details label {
   display: block;
   margin-bottom: 8px;
   font-size: 0.875rem;
@@ -721,8 +716,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   line-height: 1.4;
   color: var(--ink-2);
 }
-.auth__field input,
-.auth__field select {
+.field {
   display: block;
   width: 100%;
   padding: 12px 14px;
@@ -736,9 +730,33 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   outline: none;
   transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
 }
-.auth__field input::placeholder { color: var(--muted); opacity: 1; }
-.auth__field input:focus,
-.auth__field select:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+.field::placeholder { color: var(--muted); opacity: 1; }
+.field:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+.field[aria-invalid="true"] { border-color: var(--error); }
+/* SelectField: the browser's own select adds inner padding and ignores line-height, so it sat
+   ~4px further in and ~4px shorter than the inputs beside it. Drawn as a plain .field instead,
+   with room on the right for the chevron. */
+.select { position: relative; display: block; }
+select.field { appearance: none; padding-inline-end: 40px; cursor: pointer; }
+/* the empty "Choose one" prompt reads as a placeholder, not an answer */
+select.field:has(option[value=""]:checked) { color: var(--muted); }
+select.field option { color: var(--ink); }
+.select__chevron {
+  position: absolute;
+  inset-inline-end: 14px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+/* three lines to start, growing with what is typed up to ten (26px = padding + border) */
+textarea.field {
+  field-sizing: content;
+  min-height: calc(3lh + 26px);
+  max-height: calc(10lh + 26px);
+  line-height: 1.6;
+  resize: vertical;
+}
 
 .auth__check {
   display: flex;
@@ -755,20 +773,11 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .auth__otp-row { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
 .auth__otp {
   width: 8ch;
-  padding: 12px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--card);
   font-family: var(--mono);
   font-size: 1.25rem;
   letter-spacing: 0.3em;
   text-align: center;
-  color: var(--ink);
-  outline: none;
-  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
 }
-.auth__otp:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
-.auth__otp[aria-invalid="true"] { border-color: var(--error); }
 
 .auth__error:empty { display: none; }
 .auth__error { margin-top: 16px; font-size: 0.875rem; line-height: 1.5; color: var(--error); }
@@ -777,7 +786,8 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .auth__status { margin-top: 32px; color: var(--ink-2); }
 
 /* ---------- Comments (Comments.tsx) ---------- */
-.comments { margin: 0 0 32px; padding: 0; list-style: none; }
+.comments { margin: 0; padding: 0; list-style: none; }
+.comments__status { font-size: 0.9375rem; line-height: 1.6; color: var(--muted); }
 .comment + .comment { margin-top: 24px; }
 .comment__meta { font-size: 0.8125rem; color: var(--muted); }
 .comment__handle { font-weight: 500; color: var(--ink-2); }
@@ -788,46 +798,36 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   overflow-wrap: anywhere;
 }
 .comment__text a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); }
-.comment__author-badge {
-  margin-left: 6px;
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
+.comment__author-badge { font-weight: 500; color: var(--ink-2); }
 .comment__deleted { font-size: 0.875rem; color: var(--muted); font-style: italic; }
-.comment__admin-actions { display: flex; gap: 16px; margin-top: 8px; font-size: 0.8125rem; }
+.comment__admin-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; font-size: 0.8125rem; }
+.comment__confirm { color: var(--ink-2); }
 
 .comments--replies { margin: 16px 0 0; padding-left: 24px; border-left: 1px solid var(--line-strong); }
 
+/* Writing a comment, or signing up to: set apart from the thread by space alone.
+   A container, so the sign-up fields pair up only when the column has room for two. */
+.comments__compose { margin-top: 48px; container: compose / inline-size; }
+.comments__title { font-size: 1rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
+.comments__intro {
+  margin: 4px 0 20px;
+  max-width: 36em;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.comments__compose .auth,
+.comments__compose .comment-box { max-width: 36em; }
+.comments__compose .auth__status { margin: 0 0 12px; }
+
 .comment-box { max-width: 28em; }
 .comment-box--reply { margin-top: 12px; }
+.comment-box__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.comment-box__count { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.comment-box__count--error { color: var(--error); }
 
 .danger-zone { max-width: 28em; }
-.comment-box textarea {
-  display: block;
-  width: 100%;
-  field-sizing: content;
-  min-height: calc(3lh + 26px);
-  max-height: calc(10lh + 26px);
-  padding: 12px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--card);
-  font-size: 1rem;
-  font-family: inherit;
-  line-height: 1.6;
-  color: var(--ink);
-  resize: vertical;
-  outline: none;
-  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
-}
-.comment-box textarea::placeholder { color: var(--muted); opacity: 1; }
-.comment-box textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
-.comment-box textarea[aria-invalid="true"] { border-color: var(--error); }
-.comment-box__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
-.comment-box__count { font-size: 0.8125rem; color: var(--muted); font-family: var(--mono); }
-.comment-box__count--error { color: var(--error); }
 
 /* ---------- Contact letter ---------- */
 .letter {
@@ -928,35 +928,6 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .topic input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .letter__details { margin-top: 24px; }
-.letter__details label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--ink-2);
-}
-.letter__details textarea {
-  display: block;
-  width: 100%;
-  /* three lines to start, growing with what is typed up to ten (26px = padding + border) */
-  field-sizing: content;
-  min-height: calc(3lh + 26px);
-  max-height: calc(10lh + 26px);
-  padding: 12px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--card);
-  font-size: 1rem;
-  line-height: 1.6;
-  color: var(--ink);
-  resize: vertical;
-  outline: none;
-  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
-}
-.letter__details textarea::placeholder { color: var(--muted); opacity: 1; }
-.letter__details textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
-.letter__details textarea[aria-invalid="true"] { border-color: var(--error); }
 
 .botcheck { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 
@@ -1034,7 +1005,9 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 }
 .btn--secondary:not(:disabled):active { box-shadow: var(--press-shadow); }
 .btn:not(:disabled):active { transform: scale(0.96); transition-duration: var(--m-press); }
-.btn[disabled] { opacity: 0.6; cursor: progress; }
+.btn:disabled { opacity: 0.6; cursor: default; }
+/* only a running request shows the progress cursor; an idle button is never "loading" */
+.btn[aria-busy="true"] { cursor: progress; }
 
 .reach {
   display: flex;

@@ -5,6 +5,7 @@ import { EmailSubscribersButton } from "~/components/EmailSubscribersButton";
 import { Footer } from "~/components/Footer";
 import { LikeButton } from "~/components/LikeButton";
 import { Masthead } from "~/components/Masthead";
+import { ScrollProgress } from "~/components/ScrollProgress";
 import { site, SITE_URL } from "~/data/site";
 import { formatPostDate } from "~/lib/posts";
 import { postsBySlug } from "~/lib/postRegistry";
@@ -48,7 +49,7 @@ export default function BlogPost({ params }: Route.ComponentProps) {
           </a>
           <h1 className="post__title">{post.title}</h1>
           <p className="post__meta">
-            {formatPostDate(post.date)} · {post.readingMinutes} MIN READ
+            {formatPostDate(post.date)} · {post.readingMinutes} min read
           </p>
           <div className="prose post__body">
             <Component />
@@ -93,6 +94,7 @@ export default function BlogPost({ params }: Route.ComponentProps) {
         </article>
       </main>
       <Footer />
+      <ScrollProgress label="Reading" />
     </div>
   );
 }

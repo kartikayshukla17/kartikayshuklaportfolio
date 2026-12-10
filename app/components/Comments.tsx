@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { authClient } from "~/lib/auth-client";
 import { MAX_COMMENT_LENGTH, linkifyAndEscape, relativeTime, validateCommentText } from "~/lib/comments";
 import { CommentAuth } from "./CommentAuth";
+import { PrimaryButton } from "./PrimaryButton";
 
 type Comment = {
   id: string;
@@ -12,6 +13,13 @@ type Comment = {
   handle: string | null;
 };
 
+/** The counter stays out of the way until the limit is close enough to matter. */
+const COUNT_FROM = MAX_COMMENT_LENGTH - 200;
+
+function charactersLeft(text: string): string {
+  return text.length >= COUNT_FROM ? `${(MAX_COMMENT_LENGTH - text.length).toLocaleString("en")} characters left` : "";
+}
+
 /**
  * The static HTML has no comments (the page is prerendered), so this starts empty and fetches
  * after the page appears, same as LikeButton. Posting is gated on a session — signed-out
@@ -20,8 +28,10 @@ type Comment = {
  * ADMIN_EMAIL on every such request, so these buttons are a convenience, not the real gate.
  */
 export function Comments({ slug }: { slug: string }) {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [comments, setComments] = useState<Comment[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,27 +40,33 @@ export function Comments({ slug }: { slug: string }) {
   const [replyDraft, setReplyDraft] = useState("");
   const [replyPosting, setReplyPosting] = useState(false);
   const [replyError, setReplyError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<{ id: string; message: string } | null>(null);
 
-  function load() {
-    fetch(`/api/posts/${slug}/comments`)
-      .then((res) => res.json())
-      .then((data) => setComments(data.comments))
-      .catch(() => {});
-  }
-
+  // Runs on first load, on "Try again", and after a delete (which can remove or soft-delete).
+  // Comments already on screen stay there while it reloads.
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/posts/${slug}/comments`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (!cancelled) setComments(data.comments);
+      .then((res) => {
+        if (!res.ok) throw new Error(`comments failed: ${res.status}`);
+        return res.json();
       })
-      .catch(() => {});
+      .then((data) => {
+        if (cancelled) return;
+        setComments(data.comments);
+        setLoadFailed(false);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, loadAttempt]);
+
+  const reload = () => setLoadAttempt((n) => n + 1);
 
   async function post(e: React.FormEvent) {
     e.preventDefault();
@@ -112,11 +128,14 @@ export function Comments({ slug }: { slug: string }) {
 
   async function deleteComment(id: string) {
     setDeletingId(id);
+    setDeleteError(null);
     try {
-      await fetch(`/api/comments/${id}`, { method: "DELETE" });
-      load();
+      const res = await fetch(`/api/comments/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`delete failed: ${res.status}`);
+      setConfirmingDelete(null);
+      reload();
     } catch {
-      // The comment stays as-is; the admin can try again.
+      setDeleteError({ id, message: "Couldn’t delete that. Try again." });
     } finally {
       setDeletingId(null);
     }
@@ -125,6 +144,7 @@ export function Comments({ slug }: { slug: string }) {
   const isAdmin = !!session?.user && !session.user.handle.includes(".");
   const now = new Date();
   const topLevel = comments?.filter((c) => c.parentId === null) ?? [];
+  const visibleCount = comments?.filter((c) => !c.deleted).length ?? 0;
   const repliesByParent = new Map<string, Comment[]>();
   for (const c of comments ?? []) {
     if (!c.parentId) continue;
@@ -133,6 +153,7 @@ export function Comments({ slug }: { slug: string }) {
 
   function renderComment(c: Comment, isReply: boolean) {
     const isAuthor = c.handle !== null && !c.handle.includes(".");
+    const replyCount = charactersLeft(replyDraft);
     return (
       <li key={c.id} className={isReply ? "comment comment--reply" : "comment"}>
         {c.deleted ? (
@@ -141,34 +162,72 @@ export function Comments({ slug }: { slug: string }) {
           <>
             <p className="comment__meta">
               <span className="comment__handle">{c.handle}</span>
-              {isAuthor && <span className="comment__author-badge">AUTHOR</span>} ·{" "}
+              {isAuthor && (
+                <>
+                  {" · "}
+                  <span className="comment__author-badge">Author</span>
+                </>
+              )}{" "}
+              ·{" "}
               {relativeTime(new Date(c.createdAt), now)}
             </p>
             {/* Safe: linkifyAndEscape escapes every character of c.text before adding any markup. */}
             <p className="comment__text" dangerouslySetInnerHTML={{ __html: linkifyAndEscape(c.text) }} />
-            {isAdmin && (
-              <p className="comment__admin-actions">
-                {!isReply && (
+            {isAdmin &&
+              (confirmingDelete === c.id ? (
+                <p className="comment__admin-actions" role="group" aria-label="Confirm delete">
+                  <span className="comment__confirm">Delete this comment?</span>
+                  <button
+                    type="button"
+                    className="ilink-btn ilink-btn--danger"
+                    disabled={deletingId === c.id}
+                    aria-busy={deletingId === c.id || undefined}
+                    onClick={() => deleteComment(c.id)}
+                  >
+                    {deletingId === c.id ? "Deleting…" : "Delete comment"}
+                  </button>
+                  <button
+                    type="button"
+                    className="ilink-btn"
+                    disabled={deletingId === c.id}
+                    onClick={() => {
+                      setConfirmingDelete(null);
+                      setDeleteError(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </p>
+              ) : (
+                <p className="comment__admin-actions">
+                  {!isReply && (
+                    <button
+                      type="button"
+                      className="ilink-btn"
+                      onClick={() => {
+                        setReplyingTo(replyingTo === c.id ? null : c.id);
+                        setReplyDraft("");
+                        setReplyError(null);
+                      }}
+                    >
+                      Reply
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="ilink-btn"
                     onClick={() => {
-                      setReplyingTo(replyingTo === c.id ? null : c.id);
-                      setReplyDraft("");
-                      setReplyError(null);
+                      setConfirmingDelete(c.id);
+                      setDeleteError(null);
                     }}
                   >
-                    Reply
+                    Delete
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="ilink-btn"
-                  disabled={deletingId === c.id}
-                  onClick={() => deleteComment(c.id)}
-                >
-                  {deletingId === c.id ? "Deleting…" : "Delete"}
-                </button>
+                </p>
+              ))}
+            {deleteError?.id === c.id && (
+              <p className="auth__error" role="alert">
+                {deleteError.message}
               </p>
             )}
             {isAdmin && replyingTo === c.id && (
@@ -178,26 +237,23 @@ export function Comments({ slug }: { slug: string }) {
                 </label>
                 <textarea
                   id={`reply-${c.id}`}
+                  className="field"
                   value={replyDraft}
                   onChange={(e) => setReplyDraft(e.target.value)}
                   placeholder="Write a reply…"
                   maxLength={MAX_COMMENT_LENGTH}
                   aria-invalid={replyError ? true : undefined}
+                  aria-describedby={`reply-count-${c.id} reply-error-${c.id}`}
                 />
                 <div className="comment-box__row">
-                  <span className="comment-box__count" aria-hidden="true">
-                    {replyDraft.length}/{MAX_COMMENT_LENGTH}
+                  <span id={`reply-count-${c.id}`} className="comment-box__count">
+                    {replyCount}
                   </span>
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    disabled={replyPosting}
-                    onClick={() => postReply(c.id)}
-                  >
+                  <PrimaryButton disabled={replyPosting} busy={replyPosting} onClick={() => postReply(c.id)}>
                     {replyPosting ? "Posting…" : "Reply"}
-                  </button>
+                  </PrimaryButton>
                 </div>
-                <p className="auth__error" role="alert">
+                <p id={`reply-error-${c.id}`} className="auth__error" role="alert">
                   {replyError}
                 </p>
               </div>
@@ -214,42 +270,79 @@ export function Comments({ slug }: { slug: string }) {
   }
 
   return (
-    <section aria-labelledby="comments-h">
+    <section className="comments-section" aria-labelledby="comments-h">
       <h2 id="comments-h" className="label">
-        Comments{comments ? ` · ${comments.length}` : ""}
+        Comments{comments ? ` · ${visibleCount}` : ""}
       </h2>
 
-      {topLevel.length > 0 && <ul className="comments">{topLevel.map((c) => renderComment(c, false))}</ul>}
-
-      {session?.user ? (
-        <form className="comment-box" onSubmit={post} noValidate>
-          <label htmlFor="comment-text" className="sr-only">
-            Write a comment
-          </label>
-          <textarea
-            id="comment-text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Write your comment…"
-            maxLength={MAX_COMMENT_LENGTH}
-            aria-invalid={error ? true : undefined}
-            aria-describedby="comment-error"
-          />
-          <div className="comment-box__row">
-            <span className="comment-box__count" aria-hidden="true">
-              {draft.length}/{MAX_COMMENT_LENGTH}
-            </span>
-            <button className="btn btn--primary" type="submit" disabled={posting}>
-              {posting ? "Posting…" : "Post"}
-            </button>
-          </div>
-          <p id="comment-error" className="auth__error" role="alert">
-            {error}
-          </p>
-        </form>
+      {loadFailed && !comments ? (
+        <p className="comments__status" role="alert">
+          Couldn’t load comments.{" "}
+          <button type="button" className="ilink-btn" onClick={reload}>
+            Try again
+          </button>
+        </p>
+      ) : comments === null ? (
+        <p className="comments__status" aria-busy="true">
+          Loading comments…
+        </p>
+      ) : topLevel.length === 0 ? (
+        <p className="comments__status">No comments yet.</p>
       ) : (
-        <CommentAuth />
+        <ul className="comments">{topLevel.map((c) => renderComment(c, false))}</ul>
       )}
+
+      <div className="comments__compose">
+        {isPending ? null : session?.user ? (
+          <>
+            <p className="auth__status">
+              Commenting as <strong>{session.user.handle}</strong> ·{" "}
+              <a className="ilink" href="/account">
+                Edit profile
+              </a>{" "}
+              ·{" "}
+              <button type="button" className="ilink-btn" onClick={() => authClient.signOut()}>
+                Sign out
+              </button>
+            </p>
+            <form className="comment-box" onSubmit={post} noValidate>
+              <label htmlFor="comment-text" className="sr-only">
+                Write a comment
+              </label>
+              <textarea
+                id="comment-text"
+                className="field"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Write your comment…"
+                maxLength={MAX_COMMENT_LENGTH}
+                aria-invalid={error ? true : undefined}
+                aria-describedby="comment-count comment-error"
+              />
+              <div className="comment-box__row">
+                <span id="comment-count" className="comment-box__count">
+                  {charactersLeft(draft)}
+                </span>
+                <PrimaryButton type="submit" disabled={posting} busy={posting}>
+                  {posting ? "Posting…" : "Post"}
+                </PrimaryButton>
+              </div>
+              <p id="comment-error" className="auth__error" role="alert">
+                {error}
+              </p>
+            </form>
+          </>
+        ) : (
+          <>
+            <h3 className="comments__title">Leave a comment</h3>
+            <p className="comments__intro">
+              No password: we email you a 6-digit code. Your comment shows your first name and company, like{" "}
+              <strong>priya.stripe</strong>.
+            </p>
+            <CommentAuth />
+          </>
+        )}
+      </div>
     </section>
   );
 }

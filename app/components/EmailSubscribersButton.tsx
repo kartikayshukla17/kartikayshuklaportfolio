@@ -31,7 +31,7 @@ export function EmailSubscribersButton({ slug }: { slug: string }) {
 
   return (
     <p className="comment__admin-actions">
-      <button type="button" className="ilink-btn" onClick={send} disabled={sending}>
+      <button type="button" className="ilink-btn" onClick={send} disabled={sending} aria-busy={sending || undefined}>
         {sending ? "Sending…" : "Email subscribers about this post"}
       </button>
       {result && (

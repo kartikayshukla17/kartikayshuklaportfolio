@@ -6,6 +6,7 @@
 import { PikaIcon } from "@pikaicons/react";
 import {
   ArrowRightIcon,
+  ChevronDownIcon as PikaChevronDown,
   CopyCopiedIcon,
   CopyIcon as PikaCopy,
   GithubIcon as PikaGithub,
@@ -30,6 +31,11 @@ export function ArrowUpRight() {
 
 export function ArrowRight({ size = 15 }: { size?: number }) {
   return <PikaIcon icon={ArrowRightIcon} size={size} strokeWidth={stroke(1.5, size)} className="arrow-right" />;
+}
+
+/** The arrow on a select (SelectField). 1.5px, matching the regular-weight value beside it. */
+export function ChevronDown() {
+  return <PikaIcon icon={PikaChevronDown} size={16} strokeWidth={stroke(1.5, 16)} className="select__chevron" />;
 }
 
 export function SunIcon() {

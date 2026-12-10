@@ -51,7 +51,7 @@ export function validate(letter: Letter): LetterError[] {
   return errors;
 }
 
-export function describeErrors(errors: LetterError[]): string {
+export function describeErrors(errors: readonly { need: string }[]): string {
   const needs = errors.map((e) => e.need);
   const list =
     needs.length > 1 ? `${needs.slice(0, -1).join(", ")} and ${needs[needs.length - 1]}` : needs[0];

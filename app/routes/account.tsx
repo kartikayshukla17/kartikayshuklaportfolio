@@ -2,6 +2,8 @@ import { useState } from "react";
 import { CommentAuth } from "~/components/CommentAuth";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
+import { PrimaryButton } from "~/components/PrimaryButton";
+import { SelectField } from "~/components/SelectField";
 import { buildHandle } from "~/lib/auth";
 import { authClient } from "~/lib/auth-client";
 
@@ -101,6 +103,7 @@ function EditProfile({ user }: { user: AccountUser }) {
         <label htmlFor="acc-first-name">First name</label>
         <input
           id="acc-first-name"
+          className="field"
           type="text"
           autoComplete="given-name"
           value={firstName}
@@ -115,7 +118,7 @@ function EditProfile({ user }: { user: AccountUser }) {
         <>
           <div className="auth__field">
             <label htmlFor="acc-role">I’m a</label>
-            <select
+            <SelectField
               id="acc-role"
               value={role}
               onChange={(e) => {
@@ -125,13 +128,14 @@ function EditProfile({ user }: { user: AccountUser }) {
             >
               <option value="student">Student</option>
               <option value="professional">Working professional</option>
-            </select>
+            </SelectField>
           </div>
 
           <div className="auth__field">
             <label htmlFor="acc-company">{role === "student" ? "College" : "Company"}</label>
             <input
               id="acc-company"
+              className="field"
               type="text"
               value={company}
               onChange={(e) => {
@@ -166,9 +170,9 @@ function EditProfile({ user }: { user: AccountUser }) {
       </p>
 
       <div className="auth__actions">
-        <button className="btn btn--primary" type="submit" disabled={saving}>
+        <PrimaryButton type="submit" disabled={saving} busy={saving}>
           {saving ? "Saving…" : saved ? "Saved" : "Save"}
-        </button>
+        </PrimaryButton>
         <button type="button" className="ilink-btn" onClick={signOut}>
           Sign out
         </button>
@@ -236,13 +240,19 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
       <p className="auth__line">Removes your account, your sessions, and your comments.</p>
 
       {stage === "idle" ? (
-        <button type="button" className="btn btn--secondary" onClick={sendCode} disabled={sending}>
+        <button
+          type="button"
+          className="btn btn--secondary"
+          onClick={sendCode}
+          disabled={sending}
+          aria-busy={sending || undefined}
+        >
           {sending ? "Sending…" : "Delete account"}
         </button>
       ) : (
         <div className="auth__otp-row">
           <input
-            className="auth__otp"
+            className="field auth__otp"
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
@@ -253,14 +263,9 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
             aria-label="6-digit code"
             aria-invalid={error ? true : undefined}
           />
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={deleting || otp.length !== 6}
-            onClick={confirmDelete}
-          >
+          <PrimaryButton disabled={deleting || otp.length !== 6} busy={deleting} onClick={confirmDelete}>
             {deleting ? "Deleting…" : "Confirm delete"}
-          </button>
+          </PrimaryButton>
         </div>
       )}
 

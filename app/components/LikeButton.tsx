@@ -44,8 +44,18 @@ export function LikeButton({ slug }: { slug: string }) {
   if (!state) return null;
 
   return (
-    <button type="button" className="like" aria-pressed={state.liked} disabled={pending} onClick={toggle}>
-      <HeartIcon filled={state.liked} /> {state.count}
+    // aria-busy rather than disabled: toggle() already ignores clicks while pending, and disabled
+    // would fade the button on every click.
+    <button
+      type="button"
+      className="btn btn--secondary like"
+      aria-pressed={state.liked}
+      aria-busy={pending || undefined}
+      onClick={toggle}
+    >
+      <HeartIcon filled={state.liked} />
+      <span className="sr-only">Like</span>
+      {state.count}
     </button>
   );
 }

@@ -81,7 +81,7 @@ export function resolveProjects(ids: readonly string[], slug: string): Project[]
   });
 }
 
-/** "2026-12-08" → "08 DEC 2026", for the mono date line under a post's title. */
+/** "2026-12-08" → "08 Dec 2026", for post dates in lists and under a post's title. */
 export function formatPostDate(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
   const formatted = new Intl.DateTimeFormat("en-GB", {
@@ -90,5 +90,5 @@ export function formatPostDate(date: string): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, d)));
-  return formatted.toUpperCase().replace(",", "");
+  return formatted.replace(",", "");
 }

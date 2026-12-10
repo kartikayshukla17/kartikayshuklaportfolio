@@ -3,6 +3,7 @@ import { useFetcher, useLoaderData } from "react-router";
 import type { Route } from "./+types/unsubscribe";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
+import { PrimaryButton } from "~/components/PrimaryButton";
 import { getDb } from "~/db/client";
 import { user } from "~/db/schema";
 import { verifyUnsubscribeToken } from "~/lib/subscribers";
@@ -75,9 +76,9 @@ function UnsubscribeForm({ token }: { token: string }) {
     <fetcher.Form method="post">
       <input type="hidden" name="token" value={token} />
       <p>Stop getting an email when there’s a new post?</p>
-      <button className="btn btn--primary" type="submit" disabled={fetcher.state !== "idle"}>
+      <PrimaryButton type="submit" disabled={fetcher.state !== "idle"} busy={fetcher.state !== "idle"}>
         {fetcher.state !== "idle" ? "Unsubscribing…" : "Unsubscribe"}
-      </button>
+      </PrimaryButton>
     </fetcher.Form>
   );
 }

@@ -9,7 +9,7 @@ import {
   type LetterResult,
 } from "~/lib/contact";
 import { AutoSizeInput } from "./AutoSizeInput";
-import { PixelRipple } from "./PixelRipple";
+import { PrimaryButton } from "./PrimaryButton";
 
 const DRAFT_KEY = "letter-draft";
 
@@ -155,6 +155,7 @@ export function ContactLetter() {
         <label htmlFor="f-message">The details</label>
         <textarea
           id="f-message"
+          className="field"
           name="message"
           rows={3}
           placeholder={prompt}
@@ -174,10 +175,9 @@ export function ContactLetter() {
       </p>
 
       <div className="letter__actions">
-        <button className="btn btn--primary" type="submit" disabled={submitting || sent}>
-          <PixelRipple />
+        <PrimaryButton type="submit" disabled={submitting || sent} busy={submitting}>
           {sent ? "Sent" : "Send a message"}
-        </button>
+        </PrimaryButton>
         <p className="letter__status" role="status">
           {status}
         </p>

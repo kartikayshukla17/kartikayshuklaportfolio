@@ -10,9 +10,9 @@ test("readingTime rounds up to whole minutes, minimum 1", () => {
   assert.equal(readingTime("one word", 200), 1);
 });
 
-test("formatPostDate reads as DD MMM YYYY, uppercase", () => {
-  assert.equal(formatPostDate("2026-12-08"), "08 DEC 2026");
-  assert.equal(formatPostDate("2026-01-01"), "01 JAN 2026");
+test("formatPostDate reads as DD Mmm YYYY, in natural case", () => {
+  assert.equal(formatPostDate("2026-12-08"), "08 Dec 2026");
+  assert.equal(formatPostDate("2026-01-01"), "01 Jan 2026");
 });
 
 const fullFields = {
