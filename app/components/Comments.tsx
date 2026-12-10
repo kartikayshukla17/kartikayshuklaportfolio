@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { authClient } from "~/lib/auth-client";
+import { clearDraft, readDraft, writeDraft } from "~/lib/commentDraft";
 import { MAX_COMMENT_LENGTH, linkifyAndEscape, relativeTime, validateCommentText } from "~/lib/comments";
-import { CommentAuth } from "./CommentAuth";
 import { PrimaryButton } from "./PrimaryButton";
 
 type Comment = {
@@ -22,13 +22,14 @@ function charactersLeft(text: string): string {
 
 /**
  * The static HTML has no comments (the page is prerendered), so this starts empty and fetches
- * after the page appears, same as LikeButton. Posting is gated on a session — signed-out
- * visitors see the sign-up/sign-in form (CommentAuth) in the box's place instead. Kartikay
+ * after the page appears, same as LikeButton. Everyone sees the comment box; the draft is kept in
+ * localStorage, and posting without a session (or with an unfinished profile) asks to sign in
+ * instead, keeping the draft. Kartikay
  * (the only admin) additionally sees Reply and Delete on every comment — the server re-checks
  * ADMIN_EMAIL on every such request, so these buttons are a convenience, not the real gate.
  */
 export function Comments({ slug }: { slug: string }) {
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session } = authClient.useSession();
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -66,13 +67,30 @@ export function Comments({ slug }: { slug: string }) {
     };
   }, [slug, loadAttempt]);
 
+  // The page is prerendered, so the saved draft can only be read once we're in the browser.
+  useEffect(() => {
+    setDraft(readDraft(window.localStorage, slug));
+  }, [slug]);
+
   const reload = () => setLoadAttempt((n) => n + 1);
+
+  function changeDraft(text: string) {
+    setDraft(text);
+    writeDraft(window.localStorage, slug, text);
+  }
+
+  // Task 6's sign-in dialog opens here.
+  function requestSignIn(): void {}
 
   async function post(e: React.FormEvent) {
     e.preventDefault();
     const validationError = validateCommentText(draft);
     if (validationError) {
       setError(validationError === "empty" ? "Write something first." : "Keep it under 2,000 characters.");
+      return;
+    }
+    if (!session?.user) {
+      requestSignIn();
       return;
     }
     setPosting(true);
@@ -85,11 +103,16 @@ export function Comments({ slug }: { slug: string }) {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 401 || (res.status === 403 && data.code === "profile-incomplete")) {
+          requestSignIn();
+          return;
+        }
         setError(res.status === 429 ? data.error : "Couldn’t post that. Try again.");
         return;
       }
       setComments((prev) => [...(prev ?? []), data.comment]);
       setDraft("");
+      clearDraft(window.localStorage, slug);
     } catch {
       setError("Couldn’t reach the server. Check your connection and try again.");
     } finally {
@@ -293,55 +316,44 @@ export function Comments({ slug }: { slug: string }) {
       )}
 
       <div className="comments__compose">
-        {isPending ? null : session?.user ? (
-          <>
-            <p className="auth__status">
-              Commenting as <strong>{session.user.handle}</strong> ·{" "}
-              <a className="ilink" href="/account">
-                Edit profile
-              </a>{" "}
-              ·{" "}
-              <button type="button" className="ilink-btn" onClick={() => authClient.signOut()}>
-                Sign out
-              </button>
-            </p>
-            <form className="comment-box" onSubmit={post} noValidate>
-              <label htmlFor="comment-text" className="sr-only">
-                Write a comment
-              </label>
-              <textarea
-                id="comment-text"
-                className="field"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Write your comment…"
-                maxLength={MAX_COMMENT_LENGTH}
-                aria-invalid={error ? true : undefined}
-                aria-describedby="comment-count comment-error"
-              />
-              <div className="comment-box__row">
-                <span id="comment-count" className="comment-box__count">
-                  {charactersLeft(draft)}
-                </span>
-                <PrimaryButton type="submit" disabled={posting} busy={posting}>
-                  {posting ? "Posting…" : "Post"}
-                </PrimaryButton>
-              </div>
-              <p id="comment-error" className="auth__error" role="alert">
-                {error}
-              </p>
-            </form>
-          </>
-        ) : (
-          <>
-            <h3 className="comments__title">Leave a comment</h3>
-            <p className="comments__intro">
-              No password: we email you a 6-digit code. Your comment shows your first name and company, like{" "}
-              <strong>priya.stripe</strong>.
-            </p>
-            <CommentAuth />
-          </>
+        {session?.user && (
+          <p className="auth__status">
+            Commenting as <strong>{session.user.handle}</strong> ·{" "}
+            <a className="ilink" href="/account">
+              Edit profile
+            </a>{" "}
+            ·{" "}
+            <button type="button" className="ilink-btn" onClick={() => authClient.signOut()}>
+              Sign out
+            </button>
+          </p>
         )}
+        <form className="comment-box" onSubmit={post} noValidate>
+          <label htmlFor="comment-text" className="sr-only">
+            Write a comment
+          </label>
+          <textarea
+            id="comment-text"
+            className="field"
+            value={draft}
+            onChange={(e) => changeDraft(e.target.value)}
+            placeholder="Write your comment…"
+            maxLength={MAX_COMMENT_LENGTH}
+            aria-invalid={error ? true : undefined}
+            aria-describedby="comment-count comment-error"
+          />
+          <div className="comment-box__row">
+            <span id="comment-count" className="comment-box__count">
+              {charactersLeft(draft)}
+            </span>
+            <PrimaryButton type="submit" disabled={posting} busy={posting}>
+              {posting ? "Posting…" : "Post"}
+            </PrimaryButton>
+          </div>
+          <p id="comment-error" className="auth__error" role="alert">
+            {error}
+          </p>
+        </form>
       </div>
     </section>
   );

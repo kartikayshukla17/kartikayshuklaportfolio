@@ -811,18 +811,9 @@ textarea.field {
 
 .comments--replies { margin: 16px 0 0; padding-left: 24px; border-left: 1px solid var(--line-strong); }
 
-/* Writing a comment, or signing up to: set apart from the thread by space alone.
+/* Writing a comment: set apart from the thread by space alone.
    A container, so the sign-up fields pair up only when the column has room for two. */
 .comments__compose { margin-top: 48px; container: compose / inline-size; }
-.comments__title { font-size: 1rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
-.comments__intro {
-  margin: 4px 0 20px;
-  max-width: 36em;
-  font-size: 0.9375rem;
-  line-height: 1.6;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
 .comments__compose .auth,
 .comments__compose .comment-box { max-width: 36em; }
 .comments__compose .auth__status { margin: 0 0 12px; }
