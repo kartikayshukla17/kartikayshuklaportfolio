@@ -153,6 +153,31 @@ test("planProfileUpdate completes a profile", () => {
 
 test("planProfileUpdate ignores client profileComplete", () => {
   const plan = planProfileUpdate(unfinished, { profileComplete: true }, { isAdmin: false });
-  assert.notEqual(plan.data.profileComplete, true);
+  assert.equal("profileComplete" in plan.data, false);
   assert.equal(plan.handleBase, undefined);
+});
+
+const complete = { firstName: "Priya", role: "Engineer", company: "Stripe", isAdult: true, profileComplete: true };
+
+test("planProfileUpdate completes an unfinished admin from a first name alone", () => {
+  const plan = planProfileUpdate(unfinished, { firstName: "K" }, { isAdmin: true });
+  assert.equal(plan.data.profileComplete, true);
+  assert.equal(plan.data.isAdult, true);
+  assert.equal(plan.handleBase, undefined);
+});
+
+test("planProfileUpdate leaves the handle alone on a complete profile unless name or company change", () => {
+  assert.equal(planProfileUpdate(complete, { avatar: "{}" }, { isAdmin: false }).handleBase, undefined);
+  assert.equal(planProfileUpdate(complete, { company: "Acme" }, { isAdmin: false }).handleBase, "priya.acme");
+});
+
+test("planProfileUpdate marks a blanked complete profile unfinished", () => {
+  const plan = planProfileUpdate(complete, { firstName: "  " }, { isAdmin: false });
+  assert.equal(plan.data.profileComplete, false);
+  assert.equal(plan.handleBase, undefined);
+});
+
+test("planProfileUpdate trims strings", () => {
+  const plan = planProfileUpdate(complete, { firstName: " Pri " }, { isAdmin: false });
+  assert.equal(plan.data.firstName, "Pri");
 });

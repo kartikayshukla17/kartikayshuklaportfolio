@@ -105,7 +105,7 @@ export function planNewUser(
       firstName,
       role: null,
       company: null,
-      isAdult: input.isAdult === true,
+      isAdult: true,
       handle: "kartikay",
       profileComplete: firstName !== "",
     };
@@ -149,6 +149,10 @@ export function planProfileUpdate(
   { isAdmin }: { isAdmin: boolean },
 ): { data: Record<string, unknown>; handleBase?: string } {
   const { profileComplete: _ignored, ...rest } = data;
+  for (const key of ["firstName", "role", "company"]) {
+    if (typeof rest[key] === "string") rest[key] = (rest[key] as string).trim();
+  }
+  if (isAdmin) rest.isAdult = true;
   const str = (v: unknown, fallback: string | null) => (typeof v === "string" ? v : (fallback ?? ""));
   const merged: SignupFields = {
     firstName: str(rest.firstName, current.firstName),
@@ -156,9 +160,13 @@ export function planProfileUpdate(
     company: str(rest.company, current.company),
     isAdult: typeof rest.isAdult === "boolean" ? rest.isAdult : current.isAdult,
   };
-  if (validateSignup(merged, { isAdmin }).length > 0) return { data: rest };
+  if (validateSignup(merged, { isAdmin }).length > 0) {
+    // A complete profile that is blanked out goes back to unfinished; an unfinished one just stays so.
+    return { data: current.profileComplete ? { ...rest, profileComplete: false } : rest };
+  }
+  const rebuildsHandle = !isAdmin && (!current.profileComplete || "firstName" in rest || "company" in rest);
   return {
     data: { ...rest, profileComplete: true },
-    handleBase: isAdmin ? undefined : buildHandle(merged.firstName.trim(), merged.company.trim()),
+    handleBase: rebuildsHandle ? buildHandle(merged.firstName, merged.company) : undefined,
   };
 }
