@@ -57,6 +57,8 @@ export function Comments({ slug }: { slug: string }) {
   const [deleteError, setDeleteError] = useState<{ id: string; message: string } | null>(null);
   const [confirmingPhoto, setConfirmingPhoto] = useState<string | null>(null);
   const [removingPhotoId, setRemovingPhotoId] = useState<string | null>(null);
+  // The comment the reader just posted (data-new plays its entrance); never set by a load.
+  const [newId, setNewId] = useState<string | null>(null);
 
   // Runs on first load, on "Try again", and after a delete (which can remove or soft-delete).
   // Comments already on screen stay there while it reloads.
@@ -86,7 +88,10 @@ export function Comments({ slug }: { slug: string }) {
     setDraft((d) => d || readDraft(window.localStorage, slug));
   }, [slug]);
 
-  const reload = () => setLoadAttempt((n) => n + 1);
+  const reload = () => {
+    setNewId(null);
+    setLoadAttempt((n) => n + 1);
+  };
 
   function changeDraft(text: string) {
     setDraft(text);
@@ -118,6 +123,7 @@ export function Comments({ slug }: { slug: string }) {
     );
     if (result.ok) {
       setComments((prev) => [...(prev ?? []), result.comment as Comment]);
+      setNewId((result.comment as Comment).id);
       clearPosted(text);
       setError(null);
     } else {
@@ -166,6 +172,7 @@ export function Comments({ slug }: { slug: string }) {
         return;
       }
       setComments((prev) => [...(prev ?? []), data.comment]);
+      setNewId(data.comment.id);
       clearPosted(text);
     } catch {
       setError(NETWORK_FAILED);
@@ -194,6 +201,7 @@ export function Comments({ slug }: { slug: string }) {
         return;
       }
       setComments((prev) => [...(prev ?? []), data.comment]);
+      setNewId(data.comment.id);
       setReplyDraft("");
       setReplyingTo(null);
     } catch {
@@ -251,7 +259,11 @@ export function Comments({ slug }: { slug: string }) {
     const isAuthor = c.handle !== null && !c.handle.includes(".");
     const replyCount = charactersLeft(replyDraft);
     return (
-      <li key={c.id} className={isReply ? "comment comment--reply" : "comment"}>
+      <li
+        key={c.id}
+        className={isReply ? "comment comment--reply" : "comment"}
+        data-new={c.id === newId ? "" : undefined}
+      >
         <div className="comment__row">
           <Avatar handle={c.deleted ? null : c.handle} avatar={c.avatar} image={c.image} size={28} />
           <div className="comment__body">

@@ -64,6 +64,14 @@ export function AvatarPicker({
   // The pressed button is swapped for its opposite once the change lands; keep focus on that one.
   const moveFocus = useRef(false);
   const image = photo?.image ?? null;
+  // Remounts the preview when the face changes (never on first render) so it can play its entrance.
+  const faceKey = `${key}|${image ?? ""}`;
+  const [lastFace, setLastFace] = useState(faceKey);
+  const [swaps, setSwaps] = useState(0);
+  if (faceKey !== lastFace) {
+    setLastFace(faceKey);
+    setSwaps((n) => n + 1);
+  }
 
   useEffect(() => {
     if (!moveFocus.current) return;
@@ -147,7 +155,9 @@ export function AvatarPicker({
       </p>
       <div className="avatar-picker__body">
         <div className="avatar-picker__preview">
-          <Avatar handle={handle} avatar={key} image={image} size={96} />
+          <div key={swaps} className="avatar-swap" data-swapped={swaps > 0 ? "" : undefined}>
+            <Avatar handle={handle} avatar={key} image={image} size={96} />
+          </div>
           {image ? (
             <button
               ref={removeButtonRef}
