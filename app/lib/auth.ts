@@ -91,16 +91,34 @@ export type NewUserPlan = {
   isAdult: boolean;
   handle: string;
   profileComplete: boolean;
+  wantsNewPosts: boolean;
+  /** Canonical avatar settings JSON, or null when none (or nothing valid) was sent. */
+  avatar: string | null;
+  /** Always null: PUT /api/users/:id/photo is the only writer of `image` (see isOwnAvatarUrl). */
+  image: null;
   /** Set when the profile is complete; the server makes it unique with uniqueHandle. */
   handleBase?: string;
 };
 
-/** What to store for a brand-new account. Anything missing leaves it unfinished (email-first sign-in). */
+/** A valid avatar in canonical form; anything else (not a string, malformed, over 1 KB) is null. */
+function newUserAvatar(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  // An empty fallback seed: parseAvatarSettings only returns a non-empty seed for valid input.
+  const settings = parseAvatarSettings(raw, "");
+  return settings.seed ? serializeAvatarSettings(settings) : null;
+}
+
+/**
+ * What to store for a brand-new account. Anything missing leaves it unfinished (email-first
+ * sign-in). Better Auth merges this over the sign-in request's fields, so every field a client
+ * could send is decided here: `image` is always null, `avatar` and `wantsNewPosts` are checked.
+ */
 export function planNewUser(
-  input: Partial<SignupFields>,
+  input: Partial<SignupFields> & { avatar?: unknown; wantsNewPosts?: unknown },
   { isAdmin, random }: { isAdmin: boolean; random: string },
 ): NewUserPlan {
   const firstName = (input.firstName ?? "").trim();
+  const extras = { wantsNewPosts: input.wantsNewPosts === true, avatar: newUserAvatar(input.avatar), image: null };
   if (isAdmin) {
     return {
       firstName,
@@ -109,6 +127,7 @@ export function planNewUser(
       isAdult: true,
       handle: "kartikay",
       profileComplete: firstName !== "",
+      ...extras,
     };
   }
   const fields: SignupFields = {
@@ -125,12 +144,14 @@ export function planNewUser(
       isAdult: false,
       handle: placeholderHandle(random),
       profileComplete: false,
+      ...extras,
     };
   }
   return {
     ...fields,
     handle: placeholderHandle(random),
     profileComplete: true,
+    ...extras,
     handleBase: buildHandle(fields.firstName, fields.company),
   };
 }

@@ -79,7 +79,7 @@ test("validateSignup requires a role and company for a regular signup", () => {
   assert.deepEqual(errors, ["role", "company"]);
 });
 
-test("validateSignup requires the 18+ box to be checked, which gates sending the code", () => {
+test("validateSignup requires the 18+ box to be checked", () => {
   const errors = validateSignup({ ...validFields, isAdult: false }, { isAdmin: false });
   assert.deepEqual(errors, ["isAdult"]);
 });
@@ -137,6 +137,32 @@ test("planNewUser for the admin", () => {
   assert.equal(plan.company, null);
   assert.equal(plan.profileComplete, true);
   assert.equal(planNewUser({}, { isAdmin: true, random: "x1y2" }).profileComplete, false);
+});
+
+test("planNewUser never takes an image: the photo route is its only writer", () => {
+  assert.equal(planNewUser({}, { isAdmin: false, random: "x1y2" }).image, null);
+  assert.equal(planNewUser({ firstName: "K" }, { isAdmin: true, random: "x1y2" }).image, null);
+});
+
+test("planNewUser keeps a valid avatar in canonical form and nulls anything else", () => {
+  const opts = { isAdmin: false, random: "x1y2" };
+  assert.equal(planNewUser({}, opts).avatar, null);
+  assert.equal(
+    planNewUser({ avatar: '{"options":{"hair":["short01"],"bogus":["x"]},"seed":"abc"}' }, opts).avatar,
+    '{"seed":"abc","options":{"hair":["short01"]}}',
+  );
+  assert.equal(planNewUser({ avatar: "y".repeat(3000) }, opts).avatar, null);
+  assert.equal(planNewUser({ avatar: "{not json" }, opts).avatar, null);
+  assert.equal(planNewUser({ avatar: '{"seed":""}' }, opts).avatar, null);
+  assert.equal(planNewUser({ avatar: { seed: "abc" } }, opts).avatar, null);
+  assert.equal(planNewUser({ avatar: '{"seed":"k"}' }, { isAdmin: true, random: "x1y2" }).avatar, '{"seed":"k","options":{}}');
+});
+
+test("planNewUser stores wantsNewPosts only as a real boolean", () => {
+  const opts = { isAdmin: false, random: "x1y2" };
+  assert.equal(planNewUser({}, opts).wantsNewPosts, false);
+  assert.equal(planNewUser({ wantsNewPosts: true }, opts).wantsNewPosts, true);
+  assert.equal(planNewUser({ wantsNewPosts: "yes" }, opts).wantsNewPosts, false);
 });
 
 const unfinished = { firstName: "", role: null, company: null, isAdult: false, profileComplete: false };
