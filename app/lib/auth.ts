@@ -1,3 +1,4 @@
+import { parseAvatarSettings, serializeAvatarSettings } from "./avatar.ts";
 /** Lowercase ASCII only; everything else (spaces, symbols, accents) is dropped, not replaced. */
 function slug(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -169,4 +170,39 @@ export function planProfileUpdate(
     data: { ...rest, profileComplete: true },
     handleBase: rebuildsHandle ? buildHandle(merged.firstName, merged.company) : undefined,
   };
+}
+
+const BLOB_HOST_SUFFIX = ".public.blob.vercel-storage.com";
+
+/** Allowed profile photo: null, or a short https URL on our Vercel Blob store. */
+function isAllowedImage(value: unknown): boolean {
+  if (value === null) return true;
+  if (typeof value !== "string" || value.length > 512) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.endsWith(BLOB_HOST_SUFFIX);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Normalises the client-writable `avatar` and `image` fields of an update. Non-null avatars are
+ * rewritten to canonical settings JSON (anything not a string becomes null); a disallowed image
+ * is overwritten with the previous value. Keys are overwritten, never deleted: Better Auth merges
+ * hook output over the incoming data.
+ */
+export function sanitizeProfileWrites(
+  data: Record<string, unknown>,
+  current: { handle: string; image: string | null },
+): Record<string, unknown> {
+  const out = { ...data };
+  if ("avatar" in out && out.avatar !== null) {
+    out.avatar =
+      typeof out.avatar === "string"
+        ? serializeAvatarSettings(parseAvatarSettings(out.avatar, String(out.handle ?? current.handle)))
+        : null;
+  }
+  if ("image" in out && !isAllowedImage(out.image)) out.image = current.image ?? null;
+  return out;
 }

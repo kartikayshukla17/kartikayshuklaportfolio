@@ -181,3 +181,30 @@ test("planProfileUpdate trims strings", () => {
   const plan = planProfileUpdate(complete, { firstName: " Pri " }, { isAdmin: false });
   assert.equal(plan.data.firstName, "Pri");
 });
+
+test("sanitizeProfileWrites nulls a non-string, non-null avatar", async () => {
+  const { sanitizeProfileWrites } = await import("./auth.ts");
+  const cur = { handle: "a.b", image: null };
+  assert.equal(sanitizeProfileWrites({ avatar: { seed: "x", options: { junk: "A".repeat(500) } } }, cur).avatar, null);
+  assert.equal(sanitizeProfileWrites({ avatar: [1] }, cur).avatar, null);
+  assert.equal(sanitizeProfileWrites({ avatar: 5 }, cur).avatar, null);
+  assert.equal(sanitizeProfileWrites({ avatar: null }, cur).avatar, null);
+});
+
+test("sanitizeProfileWrites serializes a valid avatar string", async () => {
+  const { sanitizeProfileWrites } = await import("./auth.ts");
+  const out = sanitizeProfileWrites({ avatar: '{"seed":"s","options":{"hair":["x"],"bad":["y"]}}' }, { handle: "a.b", image: null });
+  assert.equal(out.avatar, '{"seed":"s","options":{"hair":["x"]}}');
+});
+
+test("sanitizeProfileWrites keeps only blob https images", async () => {
+  const { sanitizeProfileWrites } = await import("./auth.ts");
+  const cur = { handle: "a.b", image: "https://old.public.blob.vercel-storage.com/a.webp" };
+  const good = "https://abc123.public.blob.vercel-storage.com/avatars/x.webp";
+  assert.equal(sanitizeProfileWrites({ image: good }, cur).image, good);
+  assert.equal(sanitizeProfileWrites({ image: null }, cur).image, null);
+  for (const bad of ["http://abc.public.blob.vercel-storage.com/x", "https://evil.com/x.png", "javascript:alert(1)", good + "a".repeat(512), 7, {}]) {
+    assert.equal(sanitizeProfileWrites({ image: bad }, cur).image, cur.image);
+  }
+  assert.equal("image" in sanitizeProfileWrites({ firstName: "A" }, cur), false);
+});

@@ -4,8 +4,7 @@ import { emailOTP } from "better-auth/plugins";
 import { and, like, ne } from "drizzle-orm";
 import { getDb } from "~/db/client";
 import * as schema from "~/db/schema";
-import { parseAvatarSettings, serializeAvatarSettings } from "./avatar";
-import { isAdminEmail, planNewUser, planProfileUpdate, uniqueHandle } from "./auth";
+import { isAdminEmail, planNewUser, planProfileUpdate, sanitizeProfileWrites, uniqueHandle } from "./auth";
 import { sendOtpEmail } from "./email.server";
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
@@ -109,11 +108,9 @@ export const auth = betterAuth({
             next.handle = await resolveUniqueHandle(plan.handleBase, current.id);
             next.name = next.firstName ?? current.firstName;
           }
-          if (typeof next.avatar === "string") {
-            next.avatar = serializeAvatarSettings(parseAvatarSettings(next.avatar, String(next.handle ?? current.handle)));
-          }
+          const safe = sanitizeProfileWrites(next, { handle: current.handle, image: current.image ?? null });
 
-          return { data: next };
+          return { data: safe };
         },
       },
     },
