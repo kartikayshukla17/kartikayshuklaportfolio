@@ -4,7 +4,8 @@ import { emailOTP } from "better-auth/plugins";
 import { and, like, ne } from "drizzle-orm";
 import { getDb } from "~/db/client";
 import * as schema from "~/db/schema";
-import { buildHandle, isAdminEmail, uniqueHandle, validateSignup } from "./auth";
+import { parseAvatarSettings, serializeAvatarSettings } from "./avatar";
+import { isAdminEmail, planNewUser, planProfileUpdate, uniqueHandle } from "./auth";
 import { sendOtpEmail } from "./email.server";
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
@@ -33,12 +34,15 @@ export const auth = betterAuth({
   session: { expiresIn: 60 * 60 * 24 * 90 }, // 90 days
   user: {
     additionalFields: {
-      firstName: { type: "string", required: true },
+      // Not required: an email-only sign-in has no profile yet; the create hook fills these in.
+      firstName: { type: "string", required: false },
       role: { type: "string", required: false },
       company: { type: "string", required: false },
       handle: { type: "string", required: true, unique: true, input: false },
-      isAdult: { type: "boolean", required: true },
+      isAdult: { type: "boolean", required: false },
       wantsNewPosts: { type: "boolean", required: false, defaultValue: false },
+      profileComplete: { type: "boolean", required: false, defaultValue: false, input: false },
+      avatar: { type: "string", required: false },
     },
   },
   plugins: [
@@ -55,27 +59,24 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
-          const isAdmin = isAdminEmail(user.email, ADMIN_EMAIL);
-          const firstName = String((user as Record<string, unknown>).firstName ?? "");
-          const role = String((user as Record<string, unknown>).role ?? "");
-          const company = String((user as Record<string, unknown>).company ?? "");
-          const isAdult = Boolean((user as Record<string, unknown>).isAdult);
-
-          if (validateSignup({ firstName, role, company, isAdult }, { isAdmin }).length > 0) {
-            return false;
-          }
-
-          if (isAdmin) {
-            return { data: { ...user, name: firstName, role: null, company: null, handle: "kartikay" } };
-          }
-
-          const handle = await resolveUniqueHandle(buildHandle(firstName, company));
-          return { data: { ...user, name: firstName, handle } };
+          const input = user as Record<string, unknown>;
+          const plan = planNewUser(
+            {
+              firstName: typeof input.firstName === "string" ? input.firstName : undefined,
+              role: typeof input.role === "string" ? input.role : undefined,
+              company: typeof input.company === "string" ? input.company : undefined,
+              isAdult: input.isAdult === true,
+            },
+            { isAdmin: isAdminEmail(user.email, ADMIN_EMAIL), random: crypto.randomUUID().replace(/-/g, "").slice(0, 8) },
+          );
+          const { handleBase, firstName, ...rest } = plan;
+          const handle = handleBase ? await resolveUniqueHandle(handleBase) : plan.handle;
+          return { data: { ...user, ...rest, firstName, name: firstName, handle } };
         },
       },
       update: {
         /**
-         * Rebuilds the handle whenever firstName or company changes (T9) — comments only store a
+         * Finishes or rebuilds the profile (planProfileUpdate decides) — comments only store a
          * userId, so updating the one row here is what makes every past comment show the new
          * handle. `data` is only the changed fields, so the pre-update row (for the fields that
          * aren't changing) comes from the session the /update-user endpoint already loaded.
@@ -86,17 +87,33 @@ export const auth = betterAuth({
             | undefined;
           if (!current) return;
 
+          const plan = planProfileUpdate(
+            {
+              firstName: current.firstName,
+              role: current.role,
+              company: current.company,
+              isAdult: current.isAdult,
+              profileComplete: current.profileComplete === true,
+            },
+            data,
+            { isAdmin: isAdminEmail(current.email, ADMIN_EMAIL) },
+          );
+          const next: Record<string, unknown> = { ...plan.data };
+
           if (isAdminEmail(current.email, ADMIN_EMAIL)) {
-            return { data: { ...data, role: null, company: null } };
+            next.role = null;
+            next.company = null;
+          }
+          if (typeof next.firstName === "string" && plan.handleBase === undefined) next.name = next.firstName;
+          if (plan.handleBase) {
+            next.handle = await resolveUniqueHandle(plan.handleBase, current.id);
+            next.name = next.firstName ?? current.firstName;
+          }
+          if (typeof next.avatar === "string") {
+            next.avatar = serializeAvatarSettings(parseAvatarSettings(next.avatar, String(next.handle ?? current.handle)));
           }
 
-          if (data.firstName === undefined && data.company === undefined) return;
-
-          const firstName = typeof data.firstName === "string" ? data.firstName : current.firstName;
-          const company = typeof data.company === "string" ? data.company : current.company ?? "";
-          const handle = await resolveUniqueHandle(buildHandle(firstName, company), current.id);
-
-          return { data: { ...data, name: firstName, handle } };
+          return { data: next };
         },
       },
     },

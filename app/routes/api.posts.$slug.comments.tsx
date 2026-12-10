@@ -4,7 +4,7 @@ import { getDb } from "~/db/client";
 import { comments, rateLimits, user } from "~/db/schema";
 import { isAdminEmail } from "~/lib/auth";
 import { auth } from "~/lib/auth.server";
-import { commentVisibility, validateCommentText } from "~/lib/comments";
+import { commentGate, commentVisibility, validateCommentText } from "~/lib/comments";
 import { sendNewCommentNoticeEmail, sendReplyNotificationEmail } from "~/lib/email.server";
 import { checkRateLimit } from "~/lib/likes";
 import { SITE_URL } from "~/data/site";
@@ -22,6 +22,8 @@ export async function loader({ params }: Route.LoaderArgs) {
       createdAt: comments.createdAt,
       deleted: comments.deleted,
       handle: user.handle,
+      avatar: user.avatar,
+      image: user.image,
     })
     .from(comments)
     .leftJoin(user, eq(user.id, comments.userId))
@@ -34,7 +36,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     .map((r) => {
       const visibility = commentVisibility(r.deleted, parentIds.has(r.id));
       if (visibility === "hidden") return null;
-      if (visibility === "deleted") return { ...r, text: "", handle: null };
+      if (visibility === "deleted") return { ...r, text: "", handle: null, avatar: null, image: null };
       return r;
     })
     .filter((r): r is NonNullable<typeof r> => r !== null);
@@ -45,6 +47,10 @@ export async function loader({ params }: Route.LoaderArgs) {
 export async function action({ request, params }: Route.ActionArgs) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return Response.json({ error: "Sign in to comment" }, { status: 401 });
+
+  if (commentGate({ profileComplete: (session.user as { profileComplete?: boolean }).profileComplete === true })) {
+    return Response.json({ error: "Finish your profile to comment", code: "profile-incomplete" }, { status: 403 });
+  }
 
   const isAdmin = isAdminEmail(session.user.email, process.env.ADMIN_EMAIL);
   const body = await request.json();
@@ -111,5 +117,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     // Best-effort: the comment is saved either way, even if the notification email fails.
   }
 
-  return Response.json({ comment: { ...comment, deleted: false, handle: session.user.handle } });
+  return Response.json({ comment: { ...comment, deleted: false,
+      handle: session.user.handle,
+      avatar: (session.user as { avatar?: string | null }).avatar ?? null,
+      image: session.user.image ?? null,
+    },
+  });
 }

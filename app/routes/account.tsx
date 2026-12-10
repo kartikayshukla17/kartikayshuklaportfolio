@@ -11,7 +11,7 @@ type Role = "" | "student" | "professional";
 
 type AccountUser = {
   email: string;
-  firstName: string;
+  firstName?: string | null;
   role?: string | null;
   company?: string | null;
   wantsNewPosts?: boolean | null;
@@ -61,7 +61,7 @@ export default function Account() {
  * for every past comment to show the new handle too.
  */
 function EditProfile({ user }: { user: AccountUser }) {
-  const [firstName, setFirstName] = useState(user.firstName);
+  const [firstName, setFirstName] = useState(user.firstName ?? "");
   const [role, setRole] = useState<Role>((user.role as Role) || "professional");
   const [company, setCompany] = useState(user.company ?? "");
   const [wantsNewPosts, setWantsNewPosts] = useState(user.wantsNewPosts ?? false);

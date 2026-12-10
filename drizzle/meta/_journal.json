@@ -43,6 +43,13 @@
       "when": 1796847664464,
       "tag": "0005_harsh_kree",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796878505730,
+      "tag": "0006_typical_photon",
+      "breakpoints": true
     }
   ]
 }

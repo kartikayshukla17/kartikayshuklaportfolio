@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { commentVisibility, linkifyAndEscape, relativeTime, validateCommentText } from "./comments.ts";
+import { commentGate, commentVisibility, linkifyAndEscape, relativeTime, validateCommentText } from "./comments.ts";
 
 test("validateCommentText rejects an empty or whitespace-only comment", () => {
   assert.equal(validateCommentText(""), "empty");
@@ -69,4 +69,12 @@ test("commentVisibility turns a deleted comment with a reply into a marker, so t
 
 test("commentVisibility hides a deleted comment with no reply entirely", () => {
   assert.equal(commentVisibility(true, false), "hidden");
+});
+
+test("commentGate refuses an unfinished profile", () => {
+  assert.equal(commentGate({ profileComplete: false }), "profile-incomplete");
+});
+
+test("commentGate allows a finished one", () => {
+  assert.equal(commentGate({ profileComplete: true }), null);
 });

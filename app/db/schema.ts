@@ -22,6 +22,10 @@ export const user = pgTable("user", {
   handle: text("handle").notNull().unique(),
   isAdult: boolean("is_adult").notNull(),
   wantsNewPosts: boolean("wants_new_posts").notNull().default(false),
+  // False until the sign-in flow's profile step is done; the comments API refuses unfinished accounts.
+  profileComplete: boolean("profile_complete").notNull().default(false),
+  // JSON avatar settings (app/lib/avatar.ts); null means the default, seeded by the handle.
+  avatar: text("avatar"),
 });
 
 export const session = pgTable("session", {

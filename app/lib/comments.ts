@@ -64,3 +64,8 @@ export function relativeTime(date: Date, now: Date): string {
   const days = Math.floor(ms / DAY);
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
+
+/** Comments need a finished profile (the handle shown on them); an email-only account is refused. */
+export function commentGate(user: { profileComplete: boolean }): null | "profile-incomplete" {
+  return user.profileComplete ? null : "profile-incomplete";
+}
