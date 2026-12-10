@@ -29,7 +29,7 @@ function charactersLeft(text: string): string {
  * ADMIN_EMAIL on every such request, so these buttons are a convenience, not the real gate.
  */
 export function Comments({ slug }: { slug: string }) {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -84,6 +84,8 @@ export function Comments({ slug }: { slug: string }) {
 
   async function post(e: React.FormEvent) {
     e.preventDefault();
+    // Not signed out yet, just not known: wait for the session instead of asking to sign in.
+    if (isPending) return;
     const validationError = validateCommentText(draft);
     if (validationError) {
       setError(validationError === "empty" ? "Write something first." : "Keep it under 2,000 characters.");
@@ -346,7 +348,7 @@ export function Comments({ slug }: { slug: string }) {
             <span id="comment-count" className="comment-box__count">
               {charactersLeft(draft)}
             </span>
-            <PrimaryButton type="submit" disabled={posting} busy={posting}>
+            <PrimaryButton type="submit" disabled={posting || isPending} busy={posting}>
               {posting ? "Posting…" : "Post"}
             </PrimaryButton>
           </div>
