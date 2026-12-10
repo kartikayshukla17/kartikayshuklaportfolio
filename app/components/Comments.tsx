@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
-import { clearDraft, readDraft, writeDraft } from "~/lib/commentDraft";
+import { clearDraft, readDraft, safeStorage, writeDraft } from "~/lib/commentDraft";
 import { MAX_COMMENT_LENGTH, linkifyAndEscape, relativeTime, validateCommentText } from "~/lib/comments";
 import { NETWORK_FAILED, POST_FAILED, nextStep, postAfterSignIn, type Step } from "~/lib/signInFlow";
 import { Avatar } from "./Avatar";
@@ -85,7 +85,9 @@ export function Comments({ slug }: { slug: string }) {
   // The page is prerendered, so the saved draft can only be read once we're in the browser.
   // Anything typed before this runs wins over the saved copy.
   useEffect(() => {
-    setDraft((d) => d || readDraft(window.localStorage, slug));
+    // Blocked site data: no saved draft to read, and typing just isn't persisted.
+    const storage = safeStorage();
+    if (storage) setDraft((d) => d || readDraft(storage, slug));
   }, [slug]);
 
   const reload = () => {
@@ -95,7 +97,8 @@ export function Comments({ slug }: { slug: string }) {
 
   function changeDraft(text: string) {
     setDraft(text);
-    writeDraft(window.localStorage, slug, text);
+    const storage = safeStorage();
+    if (storage) writeDraft(storage, slug, text);
   }
 
   function requestSignIn(startAt?: Step): void {
@@ -107,7 +110,8 @@ export function Comments({ slug }: { slug: string }) {
   function clearPosted(posted: string) {
     if (draftRef.current !== posted) return;
     setDraft("");
-    clearDraft(window.localStorage, slug);
+    const storage = safeStorage();
+    if (storage) clearDraft(storage, slug);
   }
 
   /** The dialog signed someone in: post the saved draft, then close. On failure the draft stays. */

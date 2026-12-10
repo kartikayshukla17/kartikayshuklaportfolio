@@ -47,3 +47,22 @@ test("storage that throws reads as empty", () => {
   assert.doesNotThrow(() => writeDraft(s, "a", ""));
   assert.doesNotThrow(() => clearDraft(s, "a"));
 });
+
+import { safeStorage } from "./commentDraft.ts";
+
+test("safeStorage hands back the storage when it can be reached", () => {
+  const s = memoryStorage() as unknown as Storage;
+  assert.equal(safeStorage(() => s), s);
+});
+
+test("safeStorage is null when reaching storage throws (blocked site data) or there is none", () => {
+  assert.equal(
+    safeStorage(() => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    }),
+    null,
+  );
+  assert.equal(safeStorage(() => undefined), null);
+  // Node has no window: the default getter throws, which counts as blocked.
+  assert.equal(safeStorage(), null);
+});

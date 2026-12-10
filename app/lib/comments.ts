@@ -1,3 +1,5 @@
+import { isOwnAvatarUrl } from "./auth.ts";
+
 export const MAX_COMMENT_LENGTH = 2000;
 
 export type CommentError = "empty" | "too-long";
@@ -43,6 +45,19 @@ export function linkifyAndEscape(text: string): string {
 export function commentVisibility(deleted: boolean, hasReply: boolean): "normal" | "deleted" | "hidden" {
   if (!deleted) return "normal";
   return hasReply ? "deleted" : "hidden";
+}
+
+/**
+ * A comment row as the public API returns it: the author's id (selected only for this check)
+ * is dropped, and the photo is kept only when it's that author's own upload to our Blob store,
+ * so a URL that reached the user row some other way is never shown.
+ */
+export function publicComment<T extends { authorId: string | null; image: string | null }>(
+  row: T,
+  storeHost: string | null,
+): Omit<T, "authorId"> {
+  const { authorId, ...rest } = row;
+  return { ...rest, image: authorId && isOwnAvatarUrl(row.image, authorId, storeHost) ? row.image : null };
 }
 
 const MINUTE = 60 * 1000;

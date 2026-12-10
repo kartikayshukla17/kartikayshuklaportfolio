@@ -1,4 +1,17 @@
 /** One unsent comment per post, kept in localStorage so nothing typed is lost. */
+
+/**
+ * localStorage, or null where the browser blocks site data: there even reading
+ * `window.localStorage` throws a SecurityError, before any getItem could be caught.
+ */
+export function safeStorage(get: () => Storage | undefined = () => window.localStorage): Storage | null {
+  try {
+    return get() ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function draftKey(slug: string): string {
   return `comment-draft:${slug}`;
 }

@@ -4,9 +4,10 @@ import { getDb } from "~/db/client";
 import { comments, rateLimits, user } from "~/db/schema";
 import { isAdminEmail } from "~/lib/auth";
 import { auth } from "~/lib/auth.server";
-import { commentGate, commentVisibility, validateCommentText } from "~/lib/comments";
+import { commentGate, commentVisibility, publicComment, validateCommentText } from "~/lib/comments";
 import { sendNewCommentNoticeEmail, sendReplyNotificationEmail } from "~/lib/email.server";
 import { checkRateLimit } from "~/lib/likes";
+import { ourBlobHost } from "~/lib/userPhoto.server";
 import { SITE_URL } from "~/data/site";
 import { postsBySlug } from "~/lib/postRegistry";
 
@@ -21,6 +22,8 @@ export async function loader({ params }: Route.LoaderArgs) {
       parentId: comments.parentId,
       createdAt: comments.createdAt,
       deleted: comments.deleted,
+      // Only to check the photo is this author's own (publicComment); never sent.
+      authorId: user.id,
       handle: user.handle,
       avatar: user.avatar,
       image: user.image,
@@ -31,13 +34,15 @@ export async function loader({ params }: Route.LoaderArgs) {
     .orderBy(asc(comments.createdAt));
 
   const parentIds = new Set(rows.map((r) => r.parentId).filter((id): id is string => id !== null));
+  const storeHost = ourBlobHost();
 
   const visible = rows
     .map((r) => {
       const visibility = commentVisibility(r.deleted, parentIds.has(r.id));
       if (visibility === "hidden") return null;
-      if (visibility === "deleted") return { ...r, text: "", handle: null, avatar: null, image: null };
-      return r;
+      const shown = publicComment(r, storeHost);
+      if (visibility === "deleted") return { ...shown, text: "", handle: null, avatar: null, image: null };
+      return shown;
     })
     .filter((r): r is NonNullable<typeof r> => r !== null);
 
@@ -120,7 +125,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   return Response.json({ comment: { ...comment, deleted: false,
       handle: session.user.handle,
       avatar: (session.user as { avatar?: string | null }).avatar ?? null,
-      image: session.user.image ?? null,
+      image: publicComment({ authorId: session.user.id, image: session.user.image ?? null }, ourBlobHost()).image,
     },
   });
 }

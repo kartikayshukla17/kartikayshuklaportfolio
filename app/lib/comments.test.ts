@@ -78,3 +78,22 @@ test("commentGate refuses an unfinished profile", () => {
 test("commentGate allows a finished one", () => {
   assert.equal(commentGate({ profileComplete: true }), null);
 });
+
+import { publicComment } from "./comments.ts";
+
+const HOST = "abc123.public.blob.vercel-storage.com";
+
+test("publicComment drops the author id", () => {
+  const out = publicComment({ id: "c1", authorId: "u1", image: null }, HOST);
+  assert.deepEqual(out, { id: "c1", image: null });
+  assert.equal("authorId" in out, false);
+});
+
+test("publicComment keeps a photo only when it is the author's own upload to our store", () => {
+  const own = `https://${HOST}/avatars/u1.webp`;
+  assert.equal(publicComment({ id: "c1", authorId: "u1", image: own }, HOST).image, own);
+  assert.equal(publicComment({ id: "c1", authorId: "u2", image: own }, HOST).image, null);
+  assert.equal(publicComment({ id: "c1", authorId: "u1", image: "https://evil.example/x.png" }, HOST).image, null);
+  assert.equal(publicComment({ id: "c1", authorId: "u1", image: own }, null).image, null);
+  assert.equal(publicComment({ id: "c1", authorId: null, image: own }, HOST).image, null);
+});
