@@ -1,8 +1,10 @@
 import type { ComponentType } from "react";
+import type { Author } from "~/data/authors";
 import type { Project } from "~/data/projects";
-import { resolveProjects, toFrontmatter, type Post } from "./posts";
+import { resolveAuthor, resolveProjects, toFrontmatter, type Post } from "./posts";
 
-export type LoadedPost = Omit<Post, "projects"> & {
+export type LoadedPost = Omit<Post, "projects" | "author"> & {
+  author: Author;
   projectIds: string[];
   projects: Project[];
   Component: ComponentType;
@@ -27,12 +29,13 @@ export const postsBySlug: Record<string, LoadedPost> = {};
 for (const [path, mod] of Object.entries(modules)) {
   const slug = slugFor(path);
   const fields = mod.frontmatter;
-  const { projects: projectIds, ...meta } = toFrontmatter(fields, slug);
+  const { projects: projectIds, author: authorId, ...meta } = toFrontmatter(fields, slug);
   const readingMinutes = Number(fields.readingMinutes) || 1;
   postsBySlug[slug] = {
     ...meta,
     slug,
     readingMinutes,
+    author: resolveAuthor(authorId, slug),
     projectIds,
     projects: resolveProjects(projectIds, slug),
     Component: mod.default,

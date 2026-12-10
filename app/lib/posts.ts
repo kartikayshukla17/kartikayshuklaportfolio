@@ -1,3 +1,4 @@
+import { authorsById, DEFAULT_AUTHOR_ID, type Author } from "../data/authors.ts";
 import { projectsById, type Project } from "../data/projects.ts";
 
 export type PostFrontmatter = {
@@ -6,6 +7,7 @@ export type PostFrontmatter = {
   description: string;
   image?: string;
   projects: string[];
+  author: string;
 };
 
 export type Post = PostFrontmatter & {
@@ -53,7 +55,9 @@ export function toFrontmatter(fields: Record<string, unknown>, slug: string): Po
           .filter(Boolean)
       : [];
 
-  return { title, date, description, image, projects };
+  const author = typeof fields.author === "string" ? fields.author.trim() || DEFAULT_AUTHOR_ID : DEFAULT_AUTHOR_ID;
+
+  return { title, date, description, image, projects, author };
 }
 
 /** Minutes to read the body at a steady pace, rounded up, never below one minute. */
@@ -79,6 +83,13 @@ export function resolveProjects(ids: readonly string[], slug: string): Project[]
     if (!project) throw new Error(`Post "${slug}" references unknown project "${id}".`);
     return project;
   });
+}
+
+/** Looks up a post's frontmatter author id against the authors list. Bad ids throw, failing the build. */
+export function resolveAuthor(id: string, slug: string): Author {
+  const author = authorsById[id];
+  if (!author) throw new Error(`Post "${slug}" names unknown author "${id}".`);
+  return author;
 }
 
 /** "2026-12-08" → "08 Dec 2026", for post dates in lists and under a post's title. */

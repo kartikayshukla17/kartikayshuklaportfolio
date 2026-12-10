@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatPostDate, latestPosts, readingTime, resolveProjects, sortByNewest, toFrontmatter } from "./posts.ts";
+import { formatPostDate, latestPosts, readingTime, resolveAuthor, resolveProjects, sortByNewest, toFrontmatter } from "./posts.ts";
 
 test("readingTime rounds up to whole minutes, minimum 1", () => {
   assert.equal(readingTime("word ".repeat(200), 200), 1);
@@ -95,4 +95,23 @@ test("resolveProjects fails the build on an unknown project id", () => {
 
 test("resolveProjects returns an empty list for a post with no projects", () => {
   assert.deepEqual(resolveProjects([], "why-i-moved"), []);
+});
+
+test("toFrontmatter defaults author to kartikay", () => {
+  assert.equal(toFrontmatter(fullFields, "x").author, "kartikay");
+});
+
+test("toFrontmatter keeps a given author", () => {
+  assert.equal(toFrontmatter({ ...fullFields, author: " priya " }, "x").author, "priya");
+});
+
+test("resolveAuthor finds kartikay", () => {
+  const author = resolveAuthor("kartikay", "x");
+  assert.equal(author.name, "Kartikay Shukla");
+  assert.equal(author.company, "Verchool Platforms");
+  assert.equal(author.photo, "/assets/kartikay-avatar.webp");
+});
+
+test("resolveAuthor throws on an unknown id", () => {
+  assert.throws(() => resolveAuthor("nobody", "x"), /Post "x" names unknown author "nobody"/);
 });

@@ -9,7 +9,7 @@ export const site = {
 
 /** Origin for absolute URLs (og:image, og:url). Set VITE_SITE_URL once a real domain is live. */
 export const SITE_URL = (
-  import.meta.env.VITE_SITE_URL ?? "https://kartikay-shukla-portfolio.vercel.app"
+  import.meta.env?.VITE_SITE_URL ?? "https://kartikay-shukla-portfolio.vercel.app"
 ).replace(/\/$/, "");
 
 export const navItems = [
