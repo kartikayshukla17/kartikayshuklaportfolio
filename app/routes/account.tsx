@@ -5,9 +5,10 @@ import { Masthead } from "~/components/Masthead";
 import { PrimaryButton } from "~/components/PrimaryButton";
 import { SelectField } from "~/components/SelectField";
 import { SignInFlow } from "~/components/SignInFlow";
-import { buildHandle } from "~/lib/auth";
+import { buildHandle, missingProfileFields } from "~/lib/auth";
 import { parseAvatarSettings, serializeAvatarSettings } from "~/lib/avatar";
 import { authClient } from "~/lib/auth-client";
+import { describeErrors } from "~/lib/contact";
 import { nextStep } from "~/lib/signInFlow";
 
 type Role = "" | "student" | "professional";
@@ -83,15 +84,32 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
   // Saved by the photo route the moment it changes, not by Save; shown here straight away while
   // the session refetches (which is what updates the avatar everywhere else).
   const [image, setImage] = useState(user.image ?? null);
+  // A photo upload or removal in flight: Save waits, so it can't race the photo route.
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isAdmin = !user.handle.includes(".");
   const previewHandle = isAdmin ? "kartikay" : buildHandle(firstName, company);
 
+  // The same rule as the sign-in profile step; 18+ was confirmed there and isn't asked again.
+  const missing = missingProfileFields({ firstName, role, company, isAdult: true }, { isAdmin });
+  const showMissing = attempted && missing.length > 0;
+  const isMissing = (field: string) => (showMissing && missing.some((m) => m.field === field)) || undefined;
+  const fieldIds: Record<string, string> = { firstName: "acc-first-name", role: "acc-role", company: "acc-company" };
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (saving || photoBusy) return;
+    setAttempted(true);
+    if (missing.length > 0) {
+      // Blanking a required field would quietly un-finish the profile, so it isn't sent.
+      setSaved(false);
+      document.getElementById(fieldIds[missing[0].field])?.focus();
+      return;
+    }
     setSaving(true);
     setSaved(false);
     setError(null);
@@ -101,8 +119,8 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
       const avatarJson = serializeAvatarSettings(avatar);
       const { error: err } = await authClient.updateUser(
         isAdmin
-          ? { firstName, avatar: avatarJson }
-          : { firstName, role, company, wantsNewPosts, avatar: avatarJson },
+          ? { firstName: firstName.trim(), avatar: avatarJson }
+          : { firstName: firstName.trim(), role, company: company.trim(), wantsNewPosts, avatar: avatarJson },
       );
       if (err) {
         setError("Couldn’t save that. Try again.");
@@ -134,6 +152,8 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
             setFirstName(e.target.value);
             setSaved(false);
           }}
+          aria-invalid={isMissing("firstName")}
+          aria-describedby="account-error"
         />
       </div>
 
@@ -148,6 +168,8 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
                 setRole(e.target.value as Role);
                 setSaved(false);
               }}
+              aria-invalid={isMissing("role")}
+              aria-describedby="account-error"
             >
               <option value="student">Student</option>
               <option value="professional">Working professional</option>
@@ -165,6 +187,8 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
                 setCompany(e.target.value);
                 setSaved(false);
               }}
+              aria-invalid={isMissing("company")}
+              aria-describedby="account-error"
             />
           </div>
         </>
@@ -184,6 +208,7 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
             setImage(next);
             onPhotoChange();
           },
+          onBusyChange: setPhotoBusy,
         }}
       />
 
@@ -206,11 +231,11 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
       )}
 
       <p id="account-error" className="auth__error" role="alert">
-        {error}
+        {showMissing ? describeErrors(missing) : error}
       </p>
 
       <div className="auth__actions">
-        <PrimaryButton type="submit" disabled={saving} busy={saving}>
+        <PrimaryButton type="submit" disabled={saving || photoBusy} busy={saving}>
           {saving ? "Saving…" : saved ? "Saved" : "Save"}
         </PrimaryButton>
         <button type="button" className="ilink-btn" onClick={signOut}>
@@ -260,7 +285,7 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
         body: JSON.stringify({ otp }),
       });
       if (!res.ok) {
-        setError("That code's wrong or expired. Request a new one.");
+        setError("That code’s wrong or expired. Request a new one.");
         return;
       }
       await authClient.signOut();

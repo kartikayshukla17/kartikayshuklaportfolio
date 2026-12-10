@@ -237,6 +237,36 @@ test("sanitizeProfileWrites never lets updateUser change image (the photo route 
   assert.equal("image" in sanitizeProfileWrites({ firstName: "A" }, cur), false);
 });
 
+test("sanitizeProfileWrites leaves an undefined image alone, so a Save can't restore a stale photo", async () => {
+  // Better Auth's /update-user always passes `image` through, undefined when the body has none;
+  // rewriting that to the session's (possibly stale) image would undo a photo saved meanwhile.
+  const { sanitizeProfileWrites } = await import("./auth.ts");
+  const cur = { handle: "a.b", image: "https://old.public.blob.vercel-storage.com/avatars/u1-a.webp" };
+  assert.equal(sanitizeProfileWrites({ firstName: "A", image: undefined }, cur).image, undefined);
+});
+
+test("missingProfileFields lists what the profile still needs, in form order", async () => {
+  const { missingProfileFields } = await import("./auth.ts");
+  const full = { firstName: "Priya", role: "professional", company: "Stripe", isAdult: true };
+  assert.deepEqual(missingProfileFields(full, { isAdmin: false }), []);
+  assert.deepEqual(
+    missingProfileFields({ firstName: " ", role: "", company: "", isAdult: false }, { isAdmin: false }),
+    [
+      { field: "firstName", need: "your first name" },
+      { field: "role", need: "whether you’re a student or working" },
+      { field: "company", need: "your company" },
+      { field: "isAdult", need: "a tick to confirm you’re 18 or older" },
+    ],
+  );
+  assert.deepEqual(missingProfileFields({ ...full, role: "student", company: "  " }, { isAdmin: false }), [
+    { field: "company", need: "your college" },
+  ]);
+  // The admin only needs a first name.
+  assert.deepEqual(missingProfileFields({ firstName: "", role: "", company: "", isAdult: false }, { isAdmin: true }), [
+    { field: "firstName", need: "your first name" },
+  ]);
+});
+
 test("blobStoreHost derives our store's public host from the read-write token", async () => {
   const { blobStoreHost } = await import("./auth.ts");
   assert.equal(blobStoreHost("vercel_blob_rw_AbC123xyz_s3cretTok3n"), "abc123xyz.public.blob.vercel-storage.com");

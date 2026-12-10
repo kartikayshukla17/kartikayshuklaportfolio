@@ -79,6 +79,24 @@ export function validateSignup(fields: SignupFields, { isAdmin }: { isAdmin: boo
   return errors;
 }
 
+export type ProfileMissing = { field: SignupFieldError; need: string }[];
+
+/**
+ * What a profile form still needs, in form order (focus goes to the first), each phrased for
+ * describeErrors' "Still needed: …". The same rule as validateSignup, which the server applies.
+ */
+export function missingProfileFields(fields: SignupFields, { isAdmin }: { isAdmin: boolean }): ProfileMissing {
+  const missing: ProfileMissing = [];
+  if (!fields.firstName.trim()) missing.push({ field: "firstName", need: "your first name" });
+  if (!isAdmin) {
+    if (!fields.role.trim()) missing.push({ field: "role", need: "whether you’re a student or working" });
+    if (!fields.company.trim())
+      missing.push({ field: "company", need: fields.role === "student" ? "your college" : "your company" });
+    if (!fields.isAdult) missing.push({ field: "isAdult", need: "a tick to confirm you’re 18 or older" });
+  }
+  return missing;
+}
+
 /** Handle for an account whose profile isn't finished. Always has a dot, so it never matches the admin's. */
 export function placeholderHandle(random: string): string {
   return `new.${random}`;
@@ -230,8 +248,9 @@ export function isOwnAvatarUrl(value: unknown, userId: string, storeHost: string
  * Normalises the `avatar` and `image` fields of an update. Non-null avatars are rewritten to
  * canonical settings JSON (anything not a string becomes null). `image` is never changed this
  * way: PUT/DELETE /api/users/:id/photo is its only writer (it checks the URL is the user's own
- * upload), so whatever an updateUser call sends is overwritten with the stored value. Keys are
- * overwritten, never deleted: Better Auth merges hook output over the incoming data.
+ * upload), so any value an updateUser call sends is overwritten with the stored one; undefined
+ * (not sent) is left as is. Keys are overwritten, never deleted: Better Auth merges hook output
+ * over the incoming data.
  */
 export function sanitizeProfileWrites(
   data: Record<string, unknown>,
@@ -244,6 +263,8 @@ export function sanitizeProfileWrites(
         ? serializeAvatarSettings(parseAvatarSettings(out.avatar, String(out.handle ?? current.handle)))
         : null;
   }
-  if ("image" in out) out.image = current.image ?? null;
+  // Undefined means "not sent" (/update-user always passes the key): rewriting it to the session's
+  // image, which can be stale while a photo upload finishes, would undo that upload.
+  if ("image" in out && out.image !== undefined) out.image = current.image ?? null;
   return out;
 }

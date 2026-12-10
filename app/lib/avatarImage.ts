@@ -46,6 +46,10 @@ export async function toAvatarImage(file: File): Promise<Blob> {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("encode-failed");
     ctx.imageSmoothingQuality = "high";
+    // Opaque white under the photo: JPEG has no alpha, and a transparent PNG's clear pixels would
+    // otherwise encode as black. Done for WebP too, so a photo looks the same in either format.
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, AVATAR_PX, AVATAR_PX);
     ctx.drawImage(bitmap, sx, sy, size, size, 0, 0, AVATAR_PX, AVATAR_PX);
 
     const webp = await encode(canvas, "image/webp");

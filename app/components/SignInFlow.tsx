@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
-import { buildHandle, companyFromEmailDomain, isValidEmail } from "~/lib/auth";
+import { buildHandle, companyFromEmailDomain, isValidEmail, missingProfileFields } from "~/lib/auth";
 import { type AvatarSettings, parseAvatarSettings, serializeAvatarSettings } from "~/lib/avatar";
 import { describeErrors } from "~/lib/contact";
 import { NETWORK_FAILED, nextStep, type Step } from "~/lib/signInFlow";
@@ -232,14 +232,7 @@ export function SignInFlow({
   }
 
   // In form order, so the first one is where focus goes.
-  const profileMissing: Missing<ProfileField> = [];
-  if (!firstName.trim()) profileMissing.push({ field: "firstName", need: "your first name" });
-  if (!isAdmin) {
-    if (!role) profileMissing.push({ field: "role", need: "whether you’re a student or working" });
-    if (!company.trim())
-      profileMissing.push({ field: "company", need: role === "student" ? "your college" : "your company" });
-    if (!isAdult) profileMissing.push({ field: "isAdult", need: "a tick to confirm you’re 18 or older" });
-  }
+  const profileMissing: Missing<ProfileField> = missingProfileFields({ firstName, role, company, isAdult }, { isAdmin });
   const showProfileMissing = profileAttempted && profileMissing.length > 0;
   const isMissing = (field: ProfileField) =>
     (showProfileMissing && profileMissing.some((m) => m.field === field)) || undefined;

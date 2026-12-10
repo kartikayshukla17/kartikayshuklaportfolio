@@ -28,6 +28,8 @@ export type PhotoControls = {
   userId: string;
   /** Called once the server has saved the change. */
   onChange(image: string | null): void;
+  /** True while an upload or removal is in flight, false once it settles either way. */
+  onBusyChange?(busy: boolean): void;
 };
 
 /**
@@ -94,12 +96,18 @@ export function AvatarPicker({
     );
   }
 
+  /** Tells the form too, so its Save waits for the photo route (see PhotoControls.onBusyChange). */
+  function setBusy(state: "uploading" | "removing" | null) {
+    setPhotoBusy(state);
+    photo?.onBusyChange?.(state !== null);
+  }
+
   async function uploadPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // so choosing the same file again still fires a change
     if (!file || !photo) return;
     setPhotoError(null);
-    setPhotoBusy("uploading");
+    setBusy("uploading");
     try {
       let encoded: Blob;
       try {
@@ -127,14 +135,14 @@ export function AvatarPicker({
     } catch {
       setPhotoError(UPLOAD_FAILED);
     } finally {
-      setPhotoBusy(null);
+      setBusy(null);
     }
   }
 
   async function removePhoto() {
     if (!photo) return;
     setPhotoError(null);
-    setPhotoBusy("removing");
+    setBusy("removing");
     try {
       const res = await fetch(`/api/users/${photo.userId}/photo`, { method: "DELETE" });
       if (!res.ok) throw new Error(`photo remove failed: ${res.status}`);
@@ -144,7 +152,7 @@ export function AvatarPicker({
     } catch {
       setPhotoError(REMOVE_FAILED);
     } finally {
-      setPhotoBusy(null);
+      setBusy(null);
     }
   }
 

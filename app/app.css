@@ -932,18 +932,13 @@ textarea.field {
 .comment__confirm { color: var(--ink-2); }
 
 /* Just posted: rises in, and its row glows --surface then fades out. The row is padded and pulled
-   back by the same amount so the tint has room without moving anything. */
+   back by the same amount so the tint has room without moving anything. Under reduced motion it
+   just appears (the global reset at the end of this file stops every animation). */
 @keyframes comment-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes comment-in-fade { from { opacity: 0; } }
 @keyframes comment-glow { from { background-color: var(--surface); } to { background-color: transparent; } }
 .comment[data-new] > .comment__row { margin: -8px; padding: 8px; border-radius: 8px; }
 @media (prefers-reduced-motion: no-preference) {
   .comment[data-new] { animation: comment-in 300ms var(--ease-out) both; }
-  .comment[data-new] > .comment__row { animation: comment-glow 1.2s var(--ease-out) both; }
-}
-/* no movement: opacity only; the colour fade is kept, it is not motion */
-@media (prefers-reduced-motion: reduce) {
-  .comment[data-new] { animation: comment-in-fade 300ms var(--ease-out) both; }
   .comment[data-new] > .comment__row { animation: comment-glow 1.2s var(--ease-out) both; }
 }
 
