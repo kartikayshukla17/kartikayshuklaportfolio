@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { AvatarPicker } from "~/components/AvatarPicker";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
 import { PrimaryButton } from "~/components/PrimaryButton";
 import { SelectField } from "~/components/SelectField";
 import { SignInFlow } from "~/components/SignInFlow";
 import { buildHandle } from "~/lib/auth";
+import { parseAvatarSettings, serializeAvatarSettings } from "~/lib/avatar";
 import { authClient } from "~/lib/auth-client";
 import { nextStep } from "~/lib/signInFlow";
 
@@ -17,6 +19,7 @@ type AccountUser = {
   company?: string | null;
   wantsNewPosts?: boolean | null;
   handle: string;
+  avatar?: string | null;
 };
 
 export default function Account() {
@@ -74,6 +77,7 @@ function EditProfile({ user }: { user: AccountUser }) {
   const [role, setRole] = useState<Role>((user.role as Role) || "professional");
   const [company, setCompany] = useState(user.company ?? "");
   const [wantsNewPosts, setWantsNewPosts] = useState(user.wantsNewPosts ?? false);
+  const [avatar, setAvatar] = useState(() => parseAvatarSettings(user.avatar, user.handle));
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,8 +91,13 @@ function EditProfile({ user }: { user: AccountUser }) {
     setSaved(false);
     setError(null);
     try {
+      // The avatar goes with every save: with no saved avatar the seed is the handle, which a
+      // company edit here would change, swapping the face the reader is looking at.
+      const avatarJson = serializeAvatarSettings(avatar);
       const { error: err } = await authClient.updateUser(
-        isAdmin ? { firstName } : { firstName, role, company, wantsNewPosts },
+        isAdmin
+          ? { firstName, avatar: avatarJson }
+          : { firstName, role, company, wantsNewPosts, avatar: avatarJson },
       );
       if (err) {
         setError("Couldn’t save that. Try again.");
@@ -155,6 +164,15 @@ function EditProfile({ user }: { user: AccountUser }) {
           </div>
         </>
       )}
+
+      <AvatarPicker
+        handle={user.handle}
+        value={avatar}
+        onChange={(next) => {
+          setAvatar(next);
+          setSaved(false);
+        }}
+      />
 
       <p className="auth__line">
         Your handle: <strong>{previewHandle}</strong>

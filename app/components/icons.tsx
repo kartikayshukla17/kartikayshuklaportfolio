@@ -7,6 +7,8 @@ import { PikaIcon } from "@pikaicons/react";
 import {
   ArrowRightIcon,
   ChevronDownIcon as PikaChevronDown,
+  ChevronLeftIcon as PikaChevronLeft,
+  ChevronRightIcon as PikaChevronRight,
   CopyCopiedIcon,
   CopyIcon as PikaCopy,
   GithubIcon as PikaGithub,
@@ -15,6 +17,7 @@ import {
   LinkedinIcon as PikaLinkedin,
   MoonIcon as PikaMoon,
   MultipleCrossCancelIcon,
+  RefreshIcon as PikaRefresh,
   SunIcon as PikaSun,
 } from "@pikaicons/core-free";
 
@@ -75,4 +78,18 @@ export function HeartIcon({ filled = false, size = 16 }: { filled?: boolean; siz
 /** Close (×) for dialogs. 1.5px, like the chevron. */
 export function CloseIcon({ size = 20 }: { size?: number }) {
   return <PikaIcon icon={MultipleCrossCancelIcon} size={size} strokeWidth={stroke(1.5, size)} className="icon-close" />;
+}
+
+/** Previous / next in the avatar picker. 1.5px, like the other chevrons. */
+export function ChevronLeftIcon({ size = 16 }: { size?: number }) {
+  return <PikaIcon icon={PikaChevronLeft} size={size} strokeWidth={stroke(1.5, size)} />;
+}
+
+export function ChevronRightIcon({ size = 16 }: { size?: number }) {
+  return <PikaIcon icon={PikaChevronRight} size={size} strokeWidth={stroke(1.5, size)} />;
+}
+
+/** Shuffle in the avatar picker; beside a medium-weight label, so 2px. */
+export function RefreshIcon({ size = 16 }: { size?: number }) {
+  return <PikaIcon icon={PikaRefresh} size={size} strokeWidth={stroke(2, size)} />;
 }

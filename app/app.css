@@ -708,6 +708,31 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .auth__grid .auth__field { margin-bottom: 0; }
 .auth__handle { margin-bottom: 16px; }
 
+/* ---------- Reader avatars (Avatar.tsx, AvatarPicker.tsx) ---------- */
+/* Round like the site's own .avatar; --surface behind the pixel art so it sits right in both themes */
+.user-avatar {
+  flex: none;
+  display: block;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--surface);
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+}
+.user-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.user-avatar--28 { width: 28px; height: 28px; }
+.user-avatar--32 { width: 32px; height: 32px; }
+.user-avatar--96 { width: 96px; height: 96px; }
+
+/* 8px between the 32px steps: room for both 4px touch rings (see pointer: coarse) */
+.avatar-picker { margin-bottom: 20px; }
+.avatar-picker__body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; }
+.avatar-picker__preview { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.avatar-picker__rows { flex: 1 1 200px; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.avatar-picker__row { display: flex; align-items: center; gap: 8px; }
+.avatar-picker__name { flex: 1; font-size: 0.875rem; color: var(--ink-2); }
+.avatar-picker__step { width: 32px; min-height: 32px; padding: 0; }
+
 /* The sign-in window. Native <dialog>: showModal() centres it in the top layer. */
 .signin {
   width: min(28rem, calc(100vw - 32px));
@@ -746,6 +771,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 /* ---------- Form fields: one style for every text input, select and textarea ---------- */
 .auth__field label,
+.avatar-picker__label,
 .letter__details label {
   display: block;
   margin-bottom: 8px;
@@ -827,17 +853,20 @@ textarea.field {
 .comments { margin: 0; padding: 0; list-style: none; }
 .comments__status { font-size: 0.9375rem; line-height: 1.6; color: var(--muted); }
 .comment + .comment { margin-top: 24px; }
-.comment__meta { font-size: 0.8125rem; color: var(--muted); }
+/* the avatar beside the meta line; the meta (or "Comment deleted") is centred on it, and the
+   text sits in the column after it, so every row lines up whether it has a face or not */
+.comment__row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.comment__meta { font-size: 0.8125rem; line-height: 28px; color: var(--muted); }
 .comment__handle { font-weight: 500; color: var(--ink-2); }
 .comment__text {
-  margin-top: 6px;
+  margin-top: 2px;
   color: var(--ink-2);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 .comment__text a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); }
 .comment__author-badge { font-weight: 500; color: var(--ink-2); }
-.comment__deleted { font-size: 0.875rem; color: var(--muted); font-style: italic; }
+.comment__deleted { font-size: 0.875rem; line-height: 28px; color: var(--muted); font-style: italic; }
 .comment__admin-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; font-size: 0.8125rem; }
 .comment__confirm { color: var(--ink-2); }
 
@@ -846,7 +875,8 @@ textarea.field {
 /* Writing a comment: set apart from the thread by space alone. */
 .comments__compose { margin-top: 48px; }
 .comments__compose .comment-box { max-width: 36em; }
-.comments__compose .auth__status { margin: 0 0 12px; }
+.comments__as { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.comments__as .auth__status { margin: 0; }
 
 .comment-box { max-width: 28em; }
 .comment-box--reply { margin-top: 12px; }

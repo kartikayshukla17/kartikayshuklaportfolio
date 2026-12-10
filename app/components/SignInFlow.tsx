@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
 import { buildHandle, companyFromEmailDomain, isValidEmail } from "~/lib/auth";
+import { type AvatarSettings, parseAvatarSettings, serializeAvatarSettings } from "~/lib/avatar";
 import { describeErrors } from "~/lib/contact";
 import { NETWORK_FAILED, nextStep, type Step } from "~/lib/signInFlow";
+import { AvatarPicker } from "./AvatarPicker";
 import { PrimaryButton } from "./PrimaryButton";
 import { SelectField } from "./SelectField";
 
@@ -20,6 +22,7 @@ type FlowUser = {
   role?: string | null;
   company?: string | null;
   profileComplete?: boolean | null;
+  avatar?: string | null;
 };
 
 /**
@@ -88,6 +91,8 @@ export function SignInFlow({
   const [companyTouched, setCompanyTouched] = useState(false);
   const [isAdult, setIsAdult] = useState(false);
   const [wantsNewPosts, setWantsNewPosts] = useState(false);
+  // Null until the picker is touched: the user (and so the default seed) can arrive after mount.
+  const [avatarChoice, setAvatarChoice] = useState<AvatarSettings | null>(null);
   const [profileAttempted, setProfileAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<"failed" | "network" | null>(null);
@@ -229,6 +234,10 @@ export function SignInFlow({
   const isMissing = (field: ProfileField) =>
     (showProfileMissing && profileMissing.some((m) => m.field === field)) || undefined;
 
+  // Saved with every profile save, touched or not: the default seed is the placeholder handle, and
+  // the real handle that replaces it would otherwise swap the face the reader saw here.
+  const avatar = avatarChoice ?? parseAvatarSettings(user?.avatar, user?.handle ?? "");
+
   const handleBase = buildHandle(firstName, company);
   const previewHandle = isAdmin ? user!.handle! : /^[a-z0-9]+\.[a-z0-9]+$/.test(handleBase) ? handleBase : null;
 
@@ -243,10 +252,11 @@ export function SignInFlow({
     setSaving(true);
     setSaveError(null);
     try {
+      const avatarJson = serializeAvatarSettings(avatar);
       const { error } = await authClient.updateUser(
         isAdmin
-          ? { firstName: firstName.trim() }
-          : { firstName: firstName.trim(), role, company: company.trim(), isAdult, wantsNewPosts },
+          ? { firstName: firstName.trim(), avatar: avatarJson }
+          : { firstName: firstName.trim(), role, company: company.trim(), isAdult, wantsNewPosts, avatar: avatarJson },
       );
       if (error) {
         setSaveError("failed");
@@ -384,7 +394,7 @@ export function SignInFlow({
           )}
         </div>
 
-        {/* Avatar picker slot: Task 7 puts AvatarPicker here. Nothing renders until then. */}
+        <AvatarPicker handle={user?.handle ?? ""} value={avatar} onChange={setAvatarChoice} />
 
         {previewHandle && (
           <p className="auth__line auth__handle">

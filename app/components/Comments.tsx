@@ -3,6 +3,7 @@ import { authClient } from "~/lib/auth-client";
 import { clearDraft, readDraft, writeDraft } from "~/lib/commentDraft";
 import { MAX_COMMENT_LENGTH, linkifyAndEscape, relativeTime, validateCommentText } from "~/lib/comments";
 import { NETWORK_FAILED, POST_FAILED, nextStep, postAfterSignIn, type Step } from "~/lib/signInFlow";
+import { Avatar } from "./Avatar";
 import { PrimaryButton } from "./PrimaryButton";
 import { SignInDialog } from "./SignInDialog";
 
@@ -13,6 +14,8 @@ type Comment = {
   createdAt: string;
   deleted: boolean;
   handle: string | null;
+  avatar: string | null;
+  image: string | null;
 };
 
 /** The counter stays out of the way until the limit is close enough to matter. */
@@ -230,110 +233,115 @@ export function Comments({ slug }: { slug: string }) {
     const replyCount = charactersLeft(replyDraft);
     return (
       <li key={c.id} className={isReply ? "comment comment--reply" : "comment"}>
-        {c.deleted ? (
-          <p className="comment__deleted">Comment deleted</p>
-        ) : (
-          <>
-            <p className="comment__meta">
-              <span className="comment__handle">{c.handle}</span>
-              {isAuthor && (
-                <>
-                  {" · "}
-                  <span className="comment__author-badge">Author</span>
-                </>
-              )}{" "}
-              ·{" "}
-              {relativeTime(new Date(c.createdAt), now)}
-            </p>
-            {/* Safe: linkifyAndEscape escapes every character of c.text before adding any markup. */}
-            <p className="comment__text" dangerouslySetInnerHTML={{ __html: linkifyAndEscape(c.text) }} />
-            {isAdmin &&
-              (confirmingDelete === c.id ? (
-                <p className="comment__admin-actions" role="group" aria-label="Confirm delete">
-                  <span className="comment__confirm">Delete this comment?</span>
-                  <button
-                    type="button"
-                    className="ilink-btn ilink-btn--danger"
-                    disabled={deletingId === c.id}
-                    aria-busy={deletingId === c.id || undefined}
-                    onClick={() => deleteComment(c.id)}
-                  >
-                    {deletingId === c.id ? "Deleting…" : "Delete comment"}
-                  </button>
-                  <button
-                    type="button"
-                    className="ilink-btn"
-                    disabled={deletingId === c.id}
-                    onClick={() => {
-                      setConfirmingDelete(null);
-                      setDeleteError(null);
-                    }}
-                  >
-                    Cancel
-                  </button>
+        <div className="comment__row">
+          <Avatar handle={c.deleted ? null : c.handle} avatar={c.avatar} image={c.image} size={28} />
+          <div className="comment__body">
+            {c.deleted ? (
+              <p className="comment__deleted">Comment deleted</p>
+            ) : (
+              <>
+                <p className="comment__meta">
+                  <span className="comment__handle">{c.handle}</span>
+                  {isAuthor && (
+                    <>
+                      {" · "}
+                      <span className="comment__author-badge">Author</span>
+                    </>
+                  )}{" "}
+                  ·{" "}
+                  {relativeTime(new Date(c.createdAt), now)}
                 </p>
-              ) : (
-                <p className="comment__admin-actions">
-                  {!isReply && (
-                    <button
-                      type="button"
-                      className="ilink-btn"
-                      onClick={() => {
-                        setReplyingTo(replyingTo === c.id ? null : c.id);
-                        setReplyDraft("");
-                        setReplyError(null);
-                      }}
-                    >
-                      Reply
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="ilink-btn"
-                    onClick={() => {
-                      setConfirmingDelete(c.id);
-                      setDeleteError(null);
-                    }}
-                  >
-                    Delete
-                  </button>
-                </p>
-              ))}
-            {deleteError?.id === c.id && (
-              <p className="auth__error" role="alert">
-                {deleteError.message}
-              </p>
+                {/* Safe: linkifyAndEscape escapes every character of c.text before adding any markup. */}
+                <p className="comment__text" dangerouslySetInnerHTML={{ __html: linkifyAndEscape(c.text) }} />
+                {isAdmin &&
+                  (confirmingDelete === c.id ? (
+                    <p className="comment__admin-actions" role="group" aria-label="Confirm delete">
+                      <span className="comment__confirm">Delete this comment?</span>
+                      <button
+                        type="button"
+                        className="ilink-btn ilink-btn--danger"
+                        disabled={deletingId === c.id}
+                        aria-busy={deletingId === c.id || undefined}
+                        onClick={() => deleteComment(c.id)}
+                      >
+                        {deletingId === c.id ? "Deleting…" : "Delete comment"}
+                      </button>
+                      <button
+                        type="button"
+                        className="ilink-btn"
+                        disabled={deletingId === c.id}
+                        onClick={() => {
+                          setConfirmingDelete(null);
+                          setDeleteError(null);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </p>
+                  ) : (
+                    <p className="comment__admin-actions">
+                      {!isReply && (
+                        <button
+                          type="button"
+                          className="ilink-btn"
+                          onClick={() => {
+                            setReplyingTo(replyingTo === c.id ? null : c.id);
+                            setReplyDraft("");
+                            setReplyError(null);
+                          }}
+                        >
+                          Reply
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="ilink-btn"
+                        onClick={() => {
+                          setConfirmingDelete(c.id);
+                          setDeleteError(null);
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </p>
+                  ))}
+                {deleteError?.id === c.id && (
+                  <p className="auth__error" role="alert">
+                    {deleteError.message}
+                  </p>
+                )}
+                {isAdmin && replyingTo === c.id && (
+                  <div className="comment-box comment-box--reply">
+                    <label htmlFor={`reply-${c.id}`} className="sr-only">
+                      Write a reply
+                    </label>
+                    <textarea
+                      id={`reply-${c.id}`}
+                      className="field"
+                      value={replyDraft}
+                      onChange={(e) => setReplyDraft(e.target.value)}
+                      placeholder="Write a reply…"
+                      maxLength={MAX_COMMENT_LENGTH}
+                      aria-invalid={replyError ? true : undefined}
+                      aria-describedby={`reply-count-${c.id} reply-error-${c.id}`}
+                    />
+                    <div className="comment-box__row">
+                      <span id={`reply-count-${c.id}`} className="comment-box__count">
+                        {replyCount}
+                      </span>
+                      <PrimaryButton disabled={replyPosting} busy={replyPosting} onClick={() => postReply(c.id)}>
+                        {replyPosting ? "Posting…" : "Reply"}
+                      </PrimaryButton>
+                    </div>
+                    <p id={`reply-error-${c.id}`} className="auth__error" role="alert">
+                      {replyError}
+                    </p>
+                  </div>
+                )}
+              </>
             )}
-            {isAdmin && replyingTo === c.id && (
-              <div className="comment-box comment-box--reply">
-                <label htmlFor={`reply-${c.id}`} className="sr-only">
-                  Write a reply
-                </label>
-                <textarea
-                  id={`reply-${c.id}`}
-                  className="field"
-                  value={replyDraft}
-                  onChange={(e) => setReplyDraft(e.target.value)}
-                  placeholder="Write a reply…"
-                  maxLength={MAX_COMMENT_LENGTH}
-                  aria-invalid={replyError ? true : undefined}
-                  aria-describedby={`reply-count-${c.id} reply-error-${c.id}`}
-                />
-                <div className="comment-box__row">
-                  <span id={`reply-count-${c.id}`} className="comment-box__count">
-                    {replyCount}
-                  </span>
-                  <PrimaryButton disabled={replyPosting} busy={replyPosting} onClick={() => postReply(c.id)}>
-                    {replyPosting ? "Posting…" : "Reply"}
-                  </PrimaryButton>
-                </div>
-                <p id={`reply-error-${c.id}`} className="auth__error" role="alert">
-                  {replyError}
-                </p>
-              </div>
-            )}
-          </>
-        )}
+          </div>
+        </div>
         {!isReply && repliesByParent.has(c.id) && (
           <ul className="comments comments--replies">
             {repliesByParent.get(c.id)!.map((reply) => renderComment(reply, true))}
@@ -368,16 +376,24 @@ export function Comments({ slug }: { slug: string }) {
 
       <div className="comments__compose">
         {session?.user && profileComplete && (
-          <p className="auth__status">
-            Commenting as <strong>{session.user.handle}</strong> ·{" "}
-            <a className="ilink" href="/account">
-              Edit profile
-            </a>{" "}
-            ·{" "}
-            <button type="button" className="ilink-btn" onClick={() => authClient.signOut()}>
-              Sign out
-            </button>
-          </p>
+          <div className="comments__as">
+            <Avatar
+              handle={session.user.handle}
+              avatar={session.user.avatar ?? null}
+              image={session.user.image ?? null}
+              size={32}
+            />
+            <p className="auth__status">
+              Commenting as <strong>{session.user.handle}</strong> ·{" "}
+              <a className="ilink" href="/account">
+                Edit profile
+              </a>{" "}
+              ·{" "}
+              <button type="button" className="ilink-btn" onClick={() => authClient.signOut()}>
+                Sign out
+              </button>
+            </p>
+          </div>
         )}
         <form className="comment-box" onSubmit={post} noValidate>
           <label htmlFor="comment-text" className="sr-only">
