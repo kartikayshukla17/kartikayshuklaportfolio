@@ -647,6 +647,11 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 .post__meta { margin-top: 12px; white-space: normal; }
 
+.byline { margin-top: 12px; display: flex; gap: 12px; align-items: center; }
+.byline__photo { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.byline__name { font-size: 0.9375rem; font-weight: 500; line-height: 1.4; color: var(--ink); }
+.byline .post__meta { margin-top: 0; }
+
 .post__body { margin-top: 40px; }
 /* Plain markdown links ([text](url)) have no class to hang styling on, so the body gives every
    link in it this treatment directly — otherwise `a { color: inherit }` leaves them invisible. */
@@ -693,6 +698,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 }
 .post__author-text { color: var(--ink-2); font-size: 0.9375rem; line-height: 1.6; }
 .post__author-links { margin-top: 8px; display: flex; gap: 16px; }
+.post__home-line { margin-top: 8px; font-size: 0.875rem; color: var(--muted); }
 .post__author-projects { margin-top: 8px; font-size: 0.875rem; color: var(--muted); }
 
 /* ---------- Comment sign-up / sign-in (CommentAuth.tsx) ---------- */

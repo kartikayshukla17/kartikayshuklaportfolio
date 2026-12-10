@@ -1,4 +1,5 @@
 import type { Route } from "./+types/blog.$slug";
+import { AuthorByline, AuthorCard } from "~/components/AuthorCard";
 import { Comments } from "~/components/Comments";
 import { Dots } from "~/components/Dots";
 import { EmailSubscribersButton } from "~/components/EmailSubscribersButton";
@@ -6,8 +7,7 @@ import { Footer } from "~/components/Footer";
 import { LikeButton } from "~/components/LikeButton";
 import { Masthead } from "~/components/Masthead";
 import { ScrollProgress } from "~/components/ScrollProgress";
-import { site, SITE_URL } from "~/data/site";
-import { formatPostDate } from "~/lib/posts";
+import { SITE_URL } from "~/data/site";
 import { postsBySlug } from "~/lib/postRegistry";
 
 export function loader({ params }: Route.LoaderArgs) {
@@ -26,6 +26,7 @@ export function meta({ params }: Route.MetaArgs) {
   return [
     { title },
     { name: "description", content: post.description },
+    { name: "author", content: post.author.name },
     { property: "og:title", content: post.title },
     { property: "og:description", content: post.description },
     { property: "og:type", content: "article" },
@@ -48,9 +49,7 @@ export default function BlogPost({ params }: Route.ComponentProps) {
             ← All posts
           </a>
           <h1 className="post__title">{post.title}</h1>
-          <p className="post__meta">
-            {formatPostDate(post.date)} · {post.readingMinutes} min read
-          </p>
+          <AuthorByline author={post.author} date={post.date} readingMinutes={post.readingMinutes} />
           <div className="prose post__body">
             <Component />
           </div>
@@ -59,35 +58,7 @@ export default function BlogPost({ params }: Route.ComponentProps) {
           <EmailSubscribersButton slug={post.slug} />
 
           <Dots />
-          <div className="post__author">
-            <a className="avatar" href="/" aria-label={`${site.name}, back to the home page`}>
-              <img src="/assets/kartikay-avatar.webp" width={96} height={96} alt="" />
-            </a>
-            <div className="post__author-text">
-              <p>{site.name} builds products end to end, from the interface to the infrastructure.</p>
-              <p className="post__author-links">
-                <a className="ilink" href="/#work">
-                  See my work →
-                </a>
-                <a className="ilink" href="/#contact">
-                  Get in touch →
-                </a>
-              </p>
-              {post.projects.length > 0 && (
-                <p className="post__author-projects">
-                  Projects in this post:{" "}
-                  {post.projects.map((project, i) => (
-                    <span key={project.id}>
-                      {i > 0 && ", "}
-                      <a className="ilink" href={`/#p-${project.id}`}>
-                        {project.title}
-                      </a>
-                    </span>
-                  ))}
-                </p>
-              )}
-            </div>
-          </div>
+          <AuthorCard author={post.author} projects={post.projects} />
 
           <Dots />
           <Comments slug={post.slug} />
