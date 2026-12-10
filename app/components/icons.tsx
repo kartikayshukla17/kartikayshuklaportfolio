@@ -17,6 +17,7 @@ import {
   LinkedinIcon as PikaLinkedin,
   MoonIcon as PikaMoon,
   MultipleCrossCancelIcon,
+  PhotoImagePlusIcon,
   RefreshIcon as PikaRefresh,
   SunIcon as PikaSun,
 } from "@pikaicons/core-free";
@@ -92,4 +93,9 @@ export function ChevronRightIcon({ size = 16 }: { size?: number }) {
 /** Shuffle in the avatar picker; beside a medium-weight label, so 2px. */
 export function RefreshIcon({ size = 16 }: { size?: number }) {
   return <PikaIcon icon={PikaRefresh} size={size} strokeWidth={stroke(2, size)} />;
+}
+
+/** Upload a photo in the avatar picker; a medium-weight button label, so 2px like Shuffle. */
+export function PhotoUploadIcon({ size = 16 }: { size?: number }) {
+  return <PikaIcon icon={PhotoImagePlusIcon} size={size} strokeWidth={stroke(2, size)} />;
 }

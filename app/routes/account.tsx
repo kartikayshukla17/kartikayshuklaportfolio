@@ -13,6 +13,7 @@ import { nextStep } from "~/lib/signInFlow";
 type Role = "" | "student" | "professional";
 
 type AccountUser = {
+  id: string;
   email: string;
   firstName?: string | null;
   role?: string | null;
@@ -20,10 +21,11 @@ type AccountUser = {
   wantsNewPosts?: boolean | null;
   handle: string;
   avatar?: string | null;
+  image?: string | null;
 };
 
 export default function Account() {
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending, refetch } = authClient.useSession();
   const [accountDeleted, setAccountDeleted] = useState(false);
 
   return (
@@ -36,7 +38,7 @@ export default function Account() {
             <p className="auth__status">Your account has been deleted. Thanks for reading.</p>
           ) : isPending ? null : nextStep(session) === "done" && session?.user ? (
             <>
-              <EditProfile key={session.user.id} user={session.user} />
+              <EditProfile key={session.user.id} user={session.user} onPhotoChange={() => refetch()} />
               <DeleteAccount email={session.user.email} onDeleted={() => setAccountDeleted(true)} />
               <p className="auth__privacy">
                 <a className="ilink" href="/privacy">
@@ -72,12 +74,15 @@ export default function Account() {
  * (which the server's databaseHooks.user.update.before rebuilds into a handle) is all it takes
  * for every past comment to show the new handle too.
  */
-function EditProfile({ user }: { user: AccountUser }) {
+function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange: () => void }) {
   const [firstName, setFirstName] = useState(user.firstName ?? "");
   const [role, setRole] = useState<Role>((user.role as Role) || "professional");
   const [company, setCompany] = useState(user.company ?? "");
   const [wantsNewPosts, setWantsNewPosts] = useState(user.wantsNewPosts ?? false);
   const [avatar, setAvatar] = useState(() => parseAvatarSettings(user.avatar, user.handle));
+  // Saved by the photo route the moment it changes, not by Save; shown here straight away while
+  // the session refetches (which is what updates the avatar everywhere else).
+  const [image, setImage] = useState(user.image ?? null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -171,6 +176,14 @@ function EditProfile({ user }: { user: AccountUser }) {
         onChange={(next) => {
           setAvatar(next);
           setSaved(false);
+        }}
+        photo={{
+          image,
+          userId: user.id,
+          onChange: (next) => {
+            setImage(next);
+            onPhotoChange();
+          },
         }}
       />
 

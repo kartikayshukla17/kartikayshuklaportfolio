@@ -1,8 +1,9 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AvatarSettings } from "~/lib/avatar";
+import { toAvatarWebp } from "~/lib/avatarImage";
 import { type AvatarOptionKey, optionValues, renderAvatar, stepOption } from "~/lib/avatarStyle";
 import { Avatar } from "./Avatar";
-import { ChevronLeftIcon, ChevronRightIcon, RefreshIcon } from "./icons";
+import { ChevronLeftIcon, ChevronRightIcon, PhotoUploadIcon, RefreshIcon } from "./icons";
 
 const FEATURES: { key: AvatarOptionKey; label: string }[] = [
   { key: "hair", label: "Hair" },
@@ -15,25 +16,59 @@ const FEATURES: { key: AvatarOptionKey; label: string }[] = [
 /** Short is fine: the seed only has to differ from the last one, not be secret. */
 const randomSeed = () => Math.random().toString(36).slice(2, 10);
 
+const NOT_AN_IMAGE = "That file isn’t an image. Choose a JPG, PNG or WebP.";
+const CANT_ENCODE = "This browser can’t prepare that photo. Try another browser.";
+const UPLOAD_FAILED = "Couldn’t upload that photo. Try again.";
+const REMOVE_FAILED = "Couldn’t remove that photo. Try again.";
+
+/** The uploaded photo, for a finished profile only (the upload route refuses anyone else). */
+export type PhotoControls = {
+  image: string | null;
+  userId: string;
+  /** Called once the server has saved the change. */
+  onChange(image: string | null): void;
+};
+
 /**
  * The Pixel Art avatar at 96px, Shuffle (a new seed, every feature back to what it draws), and
  * previous / next for each feature. Controlled: the parent saves `value` with the profile.
  * The preview is decorative, so each change is also announced in words.
+ *
+ * With `photo`, also Upload a photo / Remove photo. Unlike the pixel avatar these save at once:
+ * the browser crops and resizes to a 256×256 WebP, uploads it straight to Vercel Blob, then
+ * PUTs the URL to /api/users/:id/photo. While a photo is set it's what everyone sees, so the
+ * pixel-art controls step aside until it's removed.
  */
 export function AvatarPicker({
   handle,
   value,
   onChange,
+  photo,
 }: {
   handle: string;
   value: AvatarSettings;
   onChange(next: AvatarSettings): void;
+  photo?: PhotoControls;
 }) {
   const labelId = useId();
   const key = JSON.stringify(value);
   // What the preview shows, so the first press steps from the face on screen.
   const shown = useMemo(() => renderAvatar(JSON.parse(key)).shown, [key]);
   const [announcement, setAnnouncement] = useState("");
+  const [photoBusy, setPhotoBusy] = useState<"uploading" | "removing" | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadButtonRef = useRef<HTMLButtonElement>(null);
+  const removeButtonRef = useRef<HTMLButtonElement>(null);
+  // The pressed button is swapped for its opposite once the change lands; keep focus on that one.
+  const moveFocus = useRef(false);
+  const image = photo?.image ?? null;
+
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    (image ? removeButtonRef : uploadButtonRef).current?.focus();
+  }, [image]);
 
   function shuffle() {
     onChange({ seed: randomSeed(), options: {} });
@@ -50,6 +85,60 @@ export function AvatarPicker({
     );
   }
 
+  async function uploadPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so choosing the same file again still fires a change
+    if (!file || !photo) return;
+    setPhotoError(null);
+    setPhotoBusy("uploading");
+    try {
+      let webp: Blob;
+      try {
+        webp = await toAvatarWebp(file);
+      } catch (err) {
+        setPhotoError(err instanceof Error && err.message === "not-an-image" ? NOT_AN_IMAGE : CANT_ENCODE);
+        return;
+      }
+      // Loaded on demand: only someone actually uploading needs the Blob client.
+      const { upload } = await import("@vercel/blob/client");
+      const blob = await upload(`avatars/${photo.userId}.webp`, webp, {
+        access: "public",
+        handleUploadUrl: "/api/avatar/upload",
+        contentType: "image/webp",
+      });
+      const res = await fetch(`/api/users/${photo.userId}/photo`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: blob.url }),
+      });
+      if (!res.ok) throw new Error(`photo save failed: ${res.status}`);
+      moveFocus.current = true;
+      photo.onChange(blob.url);
+      setAnnouncement("Photo added");
+    } catch {
+      setPhotoError(UPLOAD_FAILED);
+    } finally {
+      setPhotoBusy(null);
+    }
+  }
+
+  async function removePhoto() {
+    if (!photo) return;
+    setPhotoError(null);
+    setPhotoBusy("removing");
+    try {
+      const res = await fetch(`/api/users/${photo.userId}/photo`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`photo remove failed: ${res.status}`);
+      moveFocus.current = true;
+      photo.onChange(null);
+      setAnnouncement("Photo removed");
+    } catch {
+      setPhotoError(REMOVE_FAILED);
+    } finally {
+      setPhotoBusy(null);
+    }
+  }
+
   return (
     <div className="avatar-picker" role="group" aria-labelledby={labelId}>
       <p id={labelId} className="avatar-picker__label">
@@ -57,39 +146,77 @@ export function AvatarPicker({
       </p>
       <div className="avatar-picker__body">
         <div className="avatar-picker__preview">
-          <Avatar handle={handle} avatar={key} image={null} size={96} />
-          <button type="button" className="btn btn--secondary" onClick={shuffle}>
-            <RefreshIcon />
-            Shuffle
-          </button>
+          <Avatar handle={handle} avatar={key} image={image} size={96} />
+          {image ? (
+            <button
+              ref={removeButtonRef}
+              type="button"
+              className="btn btn--secondary"
+              onClick={removePhoto}
+              disabled={photoBusy !== null}
+              aria-busy={photoBusy === "removing" || undefined}
+            >
+              {photoBusy === "removing" ? "Removing…" : "Remove photo"}
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn btn--secondary" onClick={shuffle}>
+                <RefreshIcon />
+                Shuffle
+              </button>
+              {photo && (
+                <>
+                  <button
+                    ref={uploadButtonRef}
+                    type="button"
+                    className="btn btn--secondary"
+                    onClick={() => fileRef.current?.click()}
+                    disabled={photoBusy !== null}
+                    aria-busy={photoBusy === "uploading" || undefined}
+                  >
+                    <PhotoUploadIcon />
+                    {photoBusy === "uploading" ? "Uploading…" : "Upload a photo"}
+                  </button>
+                  <input ref={fileRef} type="file" accept="image/*" hidden onChange={uploadPhoto} />
+                </>
+              )}
+            </>
+          )}
         </div>
-        <ul className="avatar-picker__rows">
-          {FEATURES.map(({ key: feature, label }) => {
-            const name = label.toLowerCase();
-            return (
-              <li key={feature} className="avatar-picker__row">
-                <span className="avatar-picker__name">{label}</span>
-                <button
-                  type="button"
-                  className="btn btn--secondary avatar-picker__step"
-                  aria-label={`Previous ${name}`}
-                  onClick={() => step(feature, label, -1)}
-                >
-                  <ChevronLeftIcon />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary avatar-picker__step"
-                  aria-label={`Next ${name}`}
-                  onClick={() => step(feature, label, 1)}
-                >
-                  <ChevronRightIcon />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {!image && (
+          <ul className="avatar-picker__rows">
+            {FEATURES.map(({ key: feature, label }) => {
+              const name = label.toLowerCase();
+              return (
+                <li key={feature} className="avatar-picker__row">
+                  <span className="avatar-picker__name">{label}</span>
+                  <button
+                    type="button"
+                    className="btn btn--secondary avatar-picker__step"
+                    aria-label={`Previous ${name}`}
+                    onClick={() => step(feature, label, -1)}
+                  >
+                    <ChevronLeftIcon />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--secondary avatar-picker__step"
+                    aria-label={`Next ${name}`}
+                    onClick={() => step(feature, label, 1)}
+                  >
+                    <ChevronRightIcon />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
+      {photo && (
+        <p className="auth__error" role="alert">
+          {photoError}
+        </p>
+      )}
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>

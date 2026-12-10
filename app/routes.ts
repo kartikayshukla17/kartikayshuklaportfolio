@@ -12,5 +12,8 @@ export default [
   route("api/posts/:slug/email-subscribers", "routes/api.posts.$slug.email-subscribers.tsx"),
   route("unsubscribe", "routes/unsubscribe.tsx"),
   route("api/comments/:id", "routes/api.comments.$id.tsx"),
+  route("api/comments/:id/photo", "routes/api.comments.$id.photo.tsx"),
+  route("api/users/:id/photo", "routes/api.users.$id.photo.tsx"),
+  route("api/avatar/upload", "routes/api.avatar.upload.tsx"),
   route("api/auth/*", "routes/api.auth.$.tsx"),
 ] satisfies RouteConfig;

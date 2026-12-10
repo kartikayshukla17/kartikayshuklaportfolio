@@ -47,6 +47,14 @@ export default function Privacy() {
               <li>The text of any comment you post, and when you posted it.</li>
             </ul>
             <p>
+              If you upload a photo, it’s stored with Vercel and shown next to your comments. Remove it
+              from{" "}
+              <a className="ilink" href="/account">
+                your account page
+              </a>
+              .
+            </p>
+            <p>
               An account is created as soon as you verify your email, even if you stop before
               finishing your profile. Delete it any time from{" "}
               <a className="ilink" href="/account">

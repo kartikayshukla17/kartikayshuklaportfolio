@@ -31,8 +31,8 @@ function charactersLeft(text: string): string {
  * localStorage, and posting without a session (or with an unfinished profile) opens the sign-in
  * dialog instead; once it signs someone in, the draft posts by itself. The draft is cleared only
  * after the server accepts it. Kartikay (the only admin) additionally sees Reply and Delete on
- * every comment — the server re-checks ADMIN_EMAIL on every such request, so these buttons are a
- * convenience, not the real gate.
+ * every comment, and Remove photo where the author has one — the server re-checks ADMIN_EMAIL on
+ * every such request, so these buttons are a convenience, not the real gate.
  */
 export function Comments({ slug }: { slug: string }) {
   const { data: session, isPending } = authClient.useSession();
@@ -55,6 +55,8 @@ export function Comments({ slug }: { slug: string }) {
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<{ id: string; message: string } | null>(null);
+  const [confirmingPhoto, setConfirmingPhoto] = useState<string | null>(null);
+  const [removingPhotoId, setRemovingPhotoId] = useState<string | null>(null);
 
   // Runs on first load, on "Try again", and after a delete (which can remove or soft-delete).
   // Comments already on screen stay there while it reloads.
@@ -216,6 +218,23 @@ export function Comments({ slug }: { slug: string }) {
     }
   }
 
+  /** Admin: clears the author's photo (and deletes the blob), so their pixel avatar shows again. */
+  async function removePhoto(c: Comment) {
+    setRemovingPhotoId(c.id);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/comments/${c.id}/photo`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`remove photo failed: ${res.status}`);
+      setConfirmingPhoto(null);
+      // Handles are unique, so this clears the photo on every comment by the same reader.
+      setComments((prev) => prev?.map((x) => (x.handle === c.handle ? { ...x, image: null } : x)) ?? prev);
+    } catch {
+      setDeleteError({ id: c.id, message: "Couldn’t remove that photo. Try again." });
+    } finally {
+      setRemovingPhotoId(null);
+    }
+  }
+
   const isAdmin = !!session?.user && !session.user.handle.includes(".");
   // An unfinished profile still has its placeholder handle (new.…): nothing to show as yet.
   const profileComplete = nextStep(session) === "done";
@@ -278,6 +297,30 @@ export function Comments({ slug }: { slug: string }) {
                         Cancel
                       </button>
                     </p>
+                  ) : confirmingPhoto === c.id ? (
+                    <p className="comment__admin-actions" role="group" aria-label="Confirm remove photo">
+                      <span className="comment__confirm">Remove this reader’s photo?</span>
+                      <button
+                        type="button"
+                        className="ilink-btn ilink-btn--danger"
+                        disabled={removingPhotoId === c.id}
+                        aria-busy={removingPhotoId === c.id || undefined}
+                        onClick={() => removePhoto(c)}
+                      >
+                        {removingPhotoId === c.id ? "Removing…" : "Remove photo"}
+                      </button>
+                      <button
+                        type="button"
+                        className="ilink-btn"
+                        disabled={removingPhotoId === c.id}
+                        onClick={() => {
+                          setConfirmingPhoto(null);
+                          setDeleteError(null);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </p>
                   ) : (
                     <p className="comment__admin-actions">
                       {!isReply && (
@@ -298,11 +341,25 @@ export function Comments({ slug }: { slug: string }) {
                         className="ilink-btn"
                         onClick={() => {
                           setConfirmingDelete(c.id);
+                          setConfirmingPhoto(null);
                           setDeleteError(null);
                         }}
                       >
                         Delete
                       </button>
+                      {c.image && (
+                        <button
+                          type="button"
+                          className="ilink-btn"
+                          onClick={() => {
+                            setConfirmingPhoto(c.id);
+                            setConfirmingDelete(null);
+                            setDeleteError(null);
+                          }}
+                        >
+                          Remove photo
+                        </button>
+                      )}
                     </p>
                   ))}
                 {deleteError?.id === c.id && (

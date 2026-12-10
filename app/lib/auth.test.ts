@@ -208,3 +208,37 @@ test("sanitizeProfileWrites keeps only blob https images", async () => {
   }
   assert.equal("image" in sanitizeProfileWrites({ firstName: "A" }, cur), false);
 });
+
+test("isBlobImageUrl accepts only short https URLs on the Vercel Blob store", async () => {
+  const { isBlobImageUrl } = await import("./auth.ts");
+  assert.equal(isBlobImageUrl("https://abc123.public.blob.vercel-storage.com/avatars/x.webp"), true);
+  for (const bad of [
+    null,
+    7,
+    "",
+    "http://abc.public.blob.vercel-storage.com/x",
+    "https://evil.com/x.png",
+    "https://public.blob.vercel-storage.com.evil.com/x",
+    "https://abc.public.blob.vercel-storage.com/" + "a".repeat(512),
+  ]) {
+    assert.equal(isBlobImageUrl(bad), false, String(bad));
+  }
+});
+
+test("isOwnAvatarUrl matches only that user's avatar blobs", async () => {
+  const { isOwnAvatarUrl } = await import("./auth.ts");
+  const store = "https://abc123.public.blob.vercel-storage.com";
+  assert.equal(isOwnAvatarUrl(`${store}/avatars/u1-Xy9AbC.webp`, "u1"), true);
+  assert.equal(isOwnAvatarUrl(`${store}/avatars/u1.webp`, "u1"), true);
+  for (const bad of [
+    `${store}/avatars/u12-Xy9AbC.webp`, // another user whose id starts with "u1"
+    `${store}/avatars/u2-Xy9AbC.webp`,
+    `${store}/avatars/u1-Xy9AbC.png`,
+    `${store}/other/u1-Xy9AbC.webp`,
+    `${store}/avatars/u1-../x.webp`,
+    "https://evil.com/avatars/u1-Xy9AbC.webp",
+    null,
+  ]) {
+    assert.equal(isOwnAvatarUrl(bad, "u1"), false, String(bad));
+  }
+});

@@ -174,9 +174,8 @@ export function planProfileUpdate(
 
 const BLOB_HOST_SUFFIX = ".public.blob.vercel-storage.com";
 
-/** Allowed profile photo: null, or a short https URL on our Vercel Blob store. */
-function isAllowedImage(value: unknown): boolean {
-  if (value === null) return true;
+/** A short https URL on our Vercel Blob store: the only kind of profile photo `user.image` may hold. */
+export function isBlobImageUrl(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 512) return false;
   try {
     const url = new URL(value);
@@ -184,6 +183,25 @@ function isAllowedImage(value: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * A Blob URL this user's own upload produced: `avatars/<userId>.webp`, or that pathname with the
+ * random suffix Blob adds (`avatars/<userId>-<suffix>.webp`). The photo routes only store and
+ * delete URLs that pass, so one account can never claim, or have deleted, another's photo.
+ */
+export function isOwnAvatarUrl(value: unknown, userId: string): value is string {
+  if (!isBlobImageUrl(value)) return false;
+  const prefix = `/avatars/${userId}`;
+  const { pathname } = new URL(value);
+  if (!pathname.startsWith(prefix)) return false;
+  const rest = pathname.slice(prefix.length);
+  return rest === ".webp" || /^-[A-Za-z0-9]+\.webp$/.test(rest);
+}
+
+/** Allowed profile photo: null, or a Blob URL. */
+function isAllowedImage(value: unknown): boolean {
+  return value === null || isBlobImageUrl(value);
 }
 
 /**
