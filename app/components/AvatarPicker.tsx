@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AvatarSettings } from "~/lib/avatar";
-import { toAvatarWebp } from "~/lib/avatarImage";
+import { avatarExtension, toAvatarImage } from "~/lib/avatarImage";
 import { type AvatarOptionKey, optionValues, renderAvatar, stepOption } from "~/lib/avatarStyle";
 import { Avatar } from "./Avatar";
 import { ChevronLeftIcon, ChevronRightIcon, PhotoUploadIcon, RefreshIcon } from "./icons";
@@ -17,6 +17,7 @@ const FEATURES: { key: AvatarOptionKey; label: string }[] = [
 const randomSeed = () => Math.random().toString(36).slice(2, 10);
 
 const NOT_AN_IMAGE = "That file isn’t an image. Choose a JPG, PNG or WebP.";
+// Only when the canvas can encode neither WebP nor JPEG.
 const CANT_ENCODE = "This browser can’t prepare that photo. Try another browser.";
 const UPLOAD_FAILED = "Couldn’t upload that photo. Try again.";
 const REMOVE_FAILED = "Couldn’t remove that photo. Try again.";
@@ -35,9 +36,9 @@ export type PhotoControls = {
  * The preview is decorative, so each change is also announced in words.
  *
  * With `photo`, also Upload a photo / Remove photo. Unlike the pixel avatar these save at once:
- * the browser crops and resizes to a 256×256 WebP, uploads it straight to Vercel Blob, then
- * PUTs the URL to /api/users/:id/photo. While a photo is set it's what everyone sees, so the
- * pixel-art controls step aside until it's removed.
+ * the browser crops and resizes to a 256×256 WebP (JPEG where it can't encode WebP), uploads it
+ * straight to Vercel Blob, then PUTs the URL to /api/users/:id/photo. While a photo is set it's
+ * what everyone sees, so the pixel-art controls step aside until it's removed.
  */
 export function AvatarPicker({
   handle,
@@ -92,19 +93,19 @@ export function AvatarPicker({
     setPhotoError(null);
     setPhotoBusy("uploading");
     try {
-      let webp: Blob;
+      let encoded: Blob;
       try {
-        webp = await toAvatarWebp(file);
+        encoded = await toAvatarImage(file);
       } catch (err) {
         setPhotoError(err instanceof Error && err.message === "not-an-image" ? NOT_AN_IMAGE : CANT_ENCODE);
         return;
       }
       // Loaded on demand: only someone actually uploading needs the Blob client.
       const { upload } = await import("@vercel/blob/client");
-      const blob = await upload(`avatars/${photo.userId}.webp`, webp, {
+      const blob = await upload(`avatars/${photo.userId}.${avatarExtension(encoded.type)}`, encoded, {
         access: "public",
         handleUploadUrl: "/api/avatar/upload",
-        contentType: "image/webp",
+        contentType: encoded.type,
       });
       const res = await fetch(`/api/users/${photo.userId}/photo`, {
         method: "PUT",

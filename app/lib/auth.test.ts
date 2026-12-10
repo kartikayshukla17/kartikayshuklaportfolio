@@ -197,15 +197,17 @@ test("sanitizeProfileWrites serializes a valid avatar string", async () => {
   assert.equal(out.avatar, '{"seed":"s","options":{"hair":["x"]}}');
 });
 
-test("sanitizeProfileWrites keeps only blob https images", async () => {
+test("sanitizeProfileWrites never lets updateUser change image (the photo route is the only writer)", async () => {
   const { sanitizeProfileWrites } = await import("./auth.ts");
-  const cur = { handle: "a.b", image: "https://old.public.blob.vercel-storage.com/a.webp" };
-  const good = "https://abc123.public.blob.vercel-storage.com/avatars/x.webp";
-  assert.equal(sanitizeProfileWrites({ image: good }, cur).image, good);
-  assert.equal(sanitizeProfileWrites({ image: null }, cur).image, null);
-  for (const bad of ["http://abc.public.blob.vercel-storage.com/x", "https://evil.com/x.png", "javascript:alert(1)", good + "a".repeat(512), 7, {}]) {
-    assert.equal(sanitizeProfileWrites({ image: bad }, cur).image, cur.image);
+  const cur = { handle: "a.b", image: "https://old.public.blob.vercel-storage.com/avatars/u1-a.webp" };
+  const validBlob = "https://abc123.public.blob.vercel-storage.com/avatars/u1-Xy9.webp";
+  for (const sent of [validBlob, null, "http://abc.public.blob.vercel-storage.com/x", "https://evil.com/x.png", "javascript:alert(1)", 7, {}]) {
+    const out = sanitizeProfileWrites({ image: sent }, cur);
+    assert.equal(out.image, cur.image, String(sent));
   }
+  // Overwritten, not deleted: Better Auth merges hook output over the incoming data.
+  assert.equal("image" in sanitizeProfileWrites({ image: validBlob }, cur), true);
+  assert.equal(sanitizeProfileWrites({ image: validBlob }, { handle: "a.b", image: null }).image, null);
   assert.equal("image" in sanitizeProfileWrites({ firstName: "A" }, cur), false);
 });
 
@@ -230,10 +232,12 @@ test("isOwnAvatarUrl matches only that user's avatar blobs", async () => {
   const store = "https://abc123.public.blob.vercel-storage.com";
   assert.equal(isOwnAvatarUrl(`${store}/avatars/u1-Xy9AbC.webp`, "u1"), true);
   assert.equal(isOwnAvatarUrl(`${store}/avatars/u1.webp`, "u1"), true);
+  assert.equal(isOwnAvatarUrl(`${store}/avatars/u1-Xy9AbC.jpg`, "u1"), true); // JPEG fallback (Safari)
   for (const bad of [
     `${store}/avatars/u12-Xy9AbC.webp`, // another user whose id starts with "u1"
     `${store}/avatars/u2-Xy9AbC.webp`,
     `${store}/avatars/u1-Xy9AbC.png`,
+    `${store}/avatars/u1-Xy9AbC.jpeg`,
     `${store}/other/u1-Xy9AbC.webp`,
     `${store}/avatars/u1-../x.webp`,
     "https://evil.com/avatars/u1-Xy9AbC.webp",

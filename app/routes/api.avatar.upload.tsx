@@ -13,8 +13,9 @@ class UploadRefused extends Error {
 
 /**
  * Hands the browser a short-lived token to upload its photo straight to Vercel Blob. Only a
- * signed-in reader with a finished profile gets one, for one 256×256 WebP (≤ 200 KB) at
- * `avatars/<their id>.webp` (Blob adds a random suffix). The upload itself doesn't change the
+ * signed-in reader with a finished profile gets one, for one 256×256 WebP or JPEG (the fallback
+ * where the browser can't encode WebP; ≤ 200 KB) at `avatars/<their id>.webp` or `.jpg` (Blob
+ * adds a random suffix). The upload itself doesn't change the
  * profile: the browser then sends the URL to PUT /api/users/:id/photo, which saves it. No
  * onUploadCompleted, so Blob never needs to call back (it can't reach localhost anyway).
  */
@@ -34,9 +35,10 @@ export async function action({ request }: Route.ActionArgs) {
         if ((session.user as { profileComplete?: boolean }).profileComplete !== true) {
           throw new UploadRefused("Finish your profile first", 403);
         }
-        if (pathname !== `avatars/${session.user.id}.webp`) throw new UploadRefused("Not allowed", 403);
+        const allowed = [`avatars/${session.user.id}.webp`, `avatars/${session.user.id}.jpg`];
+        if (!allowed.includes(pathname)) throw new UploadRefused("Not allowed", 403);
         return {
-          allowedContentTypes: ["image/webp"],
+          allowedContentTypes: ["image/webp", "image/jpeg"],
           maximumSizeInBytes: 200 * 1024,
           addRandomSuffix: true,
         };

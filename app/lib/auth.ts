@@ -186,9 +186,10 @@ export function isBlobImageUrl(value: unknown): value is string {
 }
 
 /**
- * A Blob URL this user's own upload produced: `avatars/<userId>.webp`, or that pathname with the
- * random suffix Blob adds (`avatars/<userId>-<suffix>.webp`). The photo routes only store and
- * delete URLs that pass, so one account can never claim, or have deleted, another's photo.
+ * A Blob URL this user's own upload produced: `avatars/<userId>.webp` (or `.jpg`, the fallback for
+ * browsers that can't encode WebP), or that pathname with the random suffix Blob adds
+ * (`avatars/<userId>-<suffix>.webp`). The photo routes only store and delete URLs that pass, so
+ * one account can never claim, or have deleted, another's photo.
  */
 export function isOwnAvatarUrl(value: unknown, userId: string): value is string {
   if (!isBlobImageUrl(value)) return false;
@@ -196,19 +197,15 @@ export function isOwnAvatarUrl(value: unknown, userId: string): value is string 
   const { pathname } = new URL(value);
   if (!pathname.startsWith(prefix)) return false;
   const rest = pathname.slice(prefix.length);
-  return rest === ".webp" || /^-[A-Za-z0-9]+\.webp$/.test(rest);
-}
-
-/** Allowed profile photo: null, or a Blob URL. */
-function isAllowedImage(value: unknown): boolean {
-  return value === null || isBlobImageUrl(value);
+  return /^(-[A-Za-z0-9]+)?\.(webp|jpg)$/.test(rest);
 }
 
 /**
- * Normalises the client-writable `avatar` and `image` fields of an update. Non-null avatars are
- * rewritten to canonical settings JSON (anything not a string becomes null); a disallowed image
- * is overwritten with the previous value. Keys are overwritten, never deleted: Better Auth merges
- * hook output over the incoming data.
+ * Normalises the `avatar` and `image` fields of an update. Non-null avatars are rewritten to
+ * canonical settings JSON (anything not a string becomes null). `image` is never changed this
+ * way: PUT/DELETE /api/users/:id/photo is its only writer (it checks the URL is the user's own
+ * upload), so whatever an updateUser call sends is overwritten with the stored value. Keys are
+ * overwritten, never deleted: Better Auth merges hook output over the incoming data.
  */
 export function sanitizeProfileWrites(
   data: Record<string, unknown>,
@@ -221,6 +218,6 @@ export function sanitizeProfileWrites(
         ? serializeAvatarSettings(parseAvatarSettings(out.avatar, String(out.handle ?? current.handle)))
         : null;
   }
-  if ("image" in out && !isAllowedImage(out.image)) out.image = current.image ?? null;
+  if ("image" in out) out.image = current.image ?? null;
   return out;
 }

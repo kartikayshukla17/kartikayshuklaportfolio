@@ -1,4 +1,4 @@
-/** Uploaded photos are stored as one 256×256 WebP each. */
+/** Uploaded photos are stored as one 256×256 image each. */
 export const AVATAR_PX = 256;
 
 /** The largest centred square in a `width`×`height` image, on whole pixels. */
@@ -8,12 +8,27 @@ export function squareCrop(width: number, height: number): { sx: number; sy: num
 }
 
 /**
- * Browser only. Decodes `file`, crops it to a centred square and redraws it as a 256×256 WebP.
- * Throws "not-an-image" when the file can't be decoded as one, and "encode-failed" when the
- * browser can't produce a WebP (the upload only accepts image/webp). Browser globals are only
- * touched inside the call, so importing this module from Node (the tests) is safe.
+ * File extension for the encodings the upload accepts (POST /api/avatar/upload): WebP, or JPEG
+ * for browsers that can't encode WebP from a canvas (Safari). Null for anything else.
  */
-export async function toAvatarWebp(file: File): Promise<Blob> {
+export function avatarExtension(type: string): "webp" | "jpg" | null {
+  if (type === "image/webp") return "webp";
+  if (type === "image/jpeg") return "jpg";
+  return null;
+}
+
+function encode(canvas: HTMLCanvasElement, type: string): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, 0.85));
+}
+
+/**
+ * Browser only. Decodes `file`, crops it to a centred square and redraws it at 256×256 as WebP,
+ * or as JPEG where the browser hands back something else for WebP (Safari returns a PNG). The
+ * blob's `type` says which; name the upload with avatarExtension(blob.type). Throws "not-an-image"
+ * when the file can't be decoded as one, and "encode-failed" when neither encoding works. Browser
+ * globals are only touched inside the call, so importing this module from Node (the tests) is safe.
+ */
+export async function toAvatarImage(file: File): Promise<Blob> {
   if (!file.type.startsWith("image/")) throw new Error("not-an-image");
 
   let bitmap: ImageBitmap;
@@ -33,10 +48,11 @@ export async function toAvatarWebp(file: File): Promise<Blob> {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap, sx, sy, size, size, 0, 0, AVATAR_PX, AVATAR_PX);
 
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.85));
-    // A browser that can't encode WebP hands back a PNG instead, which the upload would refuse.
-    if (!blob || blob.type !== "image/webp") throw new Error("encode-failed");
-    return blob;
+    const webp = await encode(canvas, "image/webp");
+    if (webp?.type === "image/webp") return webp;
+    const jpeg = await encode(canvas, "image/jpeg");
+    if (jpeg?.type === "image/jpeg") return jpeg;
+    throw new Error("encode-failed");
   } finally {
     bitmap.close();
   }

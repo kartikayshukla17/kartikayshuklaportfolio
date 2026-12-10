@@ -17,3 +17,11 @@ test("squareCrop keeps a square image whole", () => {
 test("squareCrop lands on whole pixels for an odd difference", () => {
   assert.deepEqual(squareCrop(301, 200), { sx: 50, sy: 0, size: 200 });
 });
+
+test("avatarExtension names the two encodings the upload accepts", async () => {
+  const { avatarExtension } = await import("./avatarImage.ts");
+  assert.equal(avatarExtension("image/webp"), "webp");
+  assert.equal(avatarExtension("image/jpeg"), "jpg");
+  assert.equal(avatarExtension("image/png"), null);
+  assert.equal(avatarExtension(""), null);
+});
