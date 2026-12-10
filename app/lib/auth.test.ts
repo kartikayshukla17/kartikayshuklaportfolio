@@ -98,3 +98,61 @@ test("isValidEmail rejects addresses with no @, no domain, or a space", () => {
   assert.equal(isValidEmail("priya@stripe"), false);
   assert.equal(isValidEmail("priya @stripe.com"), false);
 });
+
+import { placeholderHandle, planNewUser, planProfileUpdate } from "./auth.ts";
+
+test("placeholderHandle always has a dot", () => {
+  const h = placeholderHandle("ab12cd");
+  assert.equal(h, "new.ab12cd");
+  assert.ok(h.includes("."));
+  assert.notEqual(h, "kartikay");
+});
+
+test("planNewUser with an email only gives an unfinished account", () => {
+  const plan = planNewUser({}, { isAdmin: false, random: "x1y2" });
+  assert.equal(plan.firstName, "");
+  assert.equal(plan.isAdult, false);
+  assert.equal(plan.handle, "new.x1y2");
+  assert.equal(plan.profileComplete, false);
+  assert.equal(plan.handleBase, undefined);
+});
+
+test("planNewUser with a full profile is complete", () => {
+  const plan = planNewUser(
+    { firstName: " Priya ", role: "Engineer", company: " Stripe ", isAdult: true },
+    { isAdmin: false, random: "x1y2" },
+  );
+  assert.equal(plan.firstName, "Priya");
+  assert.equal(plan.role, "Engineer");
+  assert.equal(plan.company, "Stripe");
+  assert.equal(plan.isAdult, true);
+  assert.equal(plan.profileComplete, true);
+  assert.equal(plan.handleBase, "priya.stripe");
+});
+
+test("planNewUser for the admin", () => {
+  const plan = planNewUser({ firstName: "Kartikay", role: "x", company: "y" }, { isAdmin: true, random: "x1y2" });
+  assert.equal(plan.handle, "kartikay");
+  assert.equal(plan.role, null);
+  assert.equal(plan.company, null);
+  assert.equal(plan.profileComplete, true);
+  assert.equal(planNewUser({}, { isAdmin: true, random: "x1y2" }).profileComplete, false);
+});
+
+const unfinished = { firstName: "", role: null, company: null, isAdult: false, profileComplete: false };
+
+test("planProfileUpdate completes a profile", () => {
+  const plan = planProfileUpdate(
+    unfinished,
+    { firstName: "Priya", role: "Engineer", company: "Stripe", isAdult: true },
+    { isAdmin: false },
+  );
+  assert.equal(plan.data.profileComplete, true);
+  assert.equal(plan.handleBase, "priya.stripe");
+});
+
+test("planProfileUpdate ignores client profileComplete", () => {
+  const plan = planProfileUpdate(unfinished, { profileComplete: true }, { isAdmin: false });
+  assert.notEqual(plan.data.profileComplete, true);
+  assert.equal(plan.handleBase, undefined);
+});

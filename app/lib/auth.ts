@@ -77,3 +77,88 @@ export function validateSignup(fields: SignupFields, { isAdmin }: { isAdmin: boo
   if (!fields.isAdult) errors.push("isAdult");
   return errors;
 }
+
+/** Handle for an account whose profile isn't finished. Always has a dot, so it never matches the admin's. */
+export function placeholderHandle(random: string): string {
+  return `new.${random}`;
+}
+
+export type NewUserPlan = {
+  firstName: string;
+  role: string | null;
+  company: string | null;
+  isAdult: boolean;
+  handle: string;
+  profileComplete: boolean;
+  /** Set when the profile is complete; the server makes it unique with uniqueHandle. */
+  handleBase?: string;
+};
+
+/** What to store for a brand-new account. Anything missing leaves it unfinished (email-first sign-in). */
+export function planNewUser(
+  input: Partial<SignupFields>,
+  { isAdmin, random }: { isAdmin: boolean; random: string },
+): NewUserPlan {
+  const firstName = (input.firstName ?? "").trim();
+  if (isAdmin) {
+    return {
+      firstName,
+      role: null,
+      company: null,
+      isAdult: input.isAdult === true,
+      handle: "kartikay",
+      profileComplete: firstName !== "",
+    };
+  }
+  const fields: SignupFields = {
+    firstName,
+    role: (input.role ?? "").trim(),
+    company: (input.company ?? "").trim(),
+    isAdult: input.isAdult === true,
+  };
+  if (validateSignup(fields, { isAdmin }).length > 0) {
+    return {
+      firstName: "",
+      role: null,
+      company: null,
+      isAdult: false,
+      handle: placeholderHandle(random),
+      profileComplete: false,
+    };
+  }
+  return {
+    ...fields,
+    handle: placeholderHandle(random),
+    profileComplete: true,
+    handleBase: buildHandle(fields.firstName, fields.company),
+  };
+}
+
+export type CurrentProfile = {
+  firstName: string;
+  role: string | null;
+  company: string | null;
+  isAdult: boolean;
+  profileComplete: boolean;
+};
+
+/** Merges a profile update over the stored user. The client can never set `profileComplete`. */
+export function planProfileUpdate(
+  current: CurrentProfile,
+  data: Record<string, unknown>,
+  { isAdmin }: { isAdmin: boolean },
+): { data: Record<string, unknown>; handleBase?: string } {
+  const { profileComplete: _ignored, ...rest } = data;
+  const str = (v: unknown, fallback: string | null) => (typeof v === "string" ? v : (fallback ?? ""));
+  const merged: SignupFields = {
+    firstName: str(rest.firstName, current.firstName),
+    role: str(rest.role, current.role),
+    company: str(rest.company, current.company),
+    isAdult: typeof rest.isAdult === "boolean" ? rest.isAdult : current.isAdult,
+  };
+  if (validateSignup(merged, { isAdmin }).length > 0) return { data: rest };
+  return {
+    data: { ...rest, profileComplete: true },
+    handleBase: isAdmin ? undefined : buildHandle(merged.firstName.trim(), merged.company.trim()),
+  };
+}
