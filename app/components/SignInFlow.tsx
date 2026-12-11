@@ -6,6 +6,7 @@ import { safeStorage } from "~/lib/commentDraft";
 import { COMMENT_ERROR_TEXT, MAX_COMMENT_LENGTH, type CommentError, validateCommentText } from "~/lib/comments";
 import { describeErrors } from "~/lib/contact";
 import { clearProfileDraft, readProfileDraft, writeProfileDraft } from "~/lib/profileDraft";
+import { reportFailure } from "~/lib/sentry.client";
 import { NETWORK_FAILED, nextStep, type Step } from "~/lib/signInFlow";
 import { Avatar } from "./Avatar";
 import { AvatarPicker } from "./AvatarPicker";
@@ -191,12 +192,14 @@ export function SignInFlow({
     try {
       const { error } = await authClient.emailOtp.sendVerificationOtp({ email: trimmedEmail, type: "sign-in" });
       if (error) {
+        reportFailure("sign-in", error);
         setSendError("invalid");
         return false;
       }
       setResendIn(RESEND_SECONDS);
       return true;
-    } catch {
+    } catch (err) {
+      reportFailure("sign-in", err);
       setSendError("network");
       return false;
     } finally {
@@ -246,6 +249,7 @@ export function SignInFlow({
     try {
       const { data, error } = await authClient.signIn.emailOtp({ email: trimmedEmail, otp });
       if (error) {
+        reportFailure("sign-in", error);
         if (error.message === "OTP expired") setVerifyError("expired");
         else if (error.message === "Too many attempts") setVerifyError("too-many");
         else setVerifyError("wrong");
@@ -266,7 +270,8 @@ export function SignInFlow({
       }
       if (!companyTouched && !company && role !== "student") setCompany(companyFromEmailDomain(trimmedEmail) ?? "");
       setStep("profile");
-    } catch {
+    } catch (err) {
+      reportFailure("sign-in", err);
       setVerifyError("network");
     } finally {
       setVerifying(false);
@@ -325,13 +330,15 @@ export function SignInFlow({
           : { firstName: firstName.trim(), role, company: company.trim(), isAdult, wantsNewPosts, avatar: avatarJson },
       );
       if (error) {
+        reportFailure("sign-in", error);
         setSaveError("failed");
         return;
       }
       const storage = draftStorage();
       if (storage) clearProfileDraft(storage);
       await onDone();
-    } catch {
+    } catch (err) {
+      reportFailure("sign-in", err);
       setSaveError("network");
     } finally {
       setSaving(false);

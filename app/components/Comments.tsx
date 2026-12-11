@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
 import { clearDraft, readDraft, safeStorage, writeDraft } from "~/lib/commentDraft";
 import { COMMENT_ERROR_TEXT, MAX_COMMENT_LENGTH, linkifyAndEscape, relativeTime, validateCommentText } from "~/lib/comments";
+import { HttpError } from "~/lib/observability/failure";
+import { reportFailure, setSentryUser } from "~/lib/sentry.client";
 import { NETWORK_FAILED, POST_FAILED, nextStep, postAfterSignIn, type Step } from "~/lib/signInFlow";
 import { Avatar } from "./Avatar";
 import { PrimaryButton } from "./PrimaryButton";
@@ -117,6 +119,9 @@ function useThreadReveal(phase: ThreadPhase) {
  */
 export function Comments({ slug }: { slug: string }) {
   const { data: session, isPending } = authClient.useSession();
+  // Error reports carry the signed-in reader's internal id, nothing else about them.
+  const userId = session?.user?.id ?? null;
+  useEffect(() => setSentryUser(userId), [userId]);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -149,7 +154,7 @@ export function Comments({ slug }: { slug: string }) {
     let cancelled = false;
     fetch(`/api/posts/${slug}/comments`)
       .then((res) => {
-        if (!res.ok) throw new Error(`comments failed: ${res.status}`);
+        if (!res.ok) throw new HttpError(res.status, "load comments");
         return res.json();
       })
       .then((data) => {
@@ -157,7 +162,8 @@ export function Comments({ slug }: { slug: string }) {
         setComments(data.comments);
         setLoadFailed(false);
       })
-      .catch(() => {
+      .catch((err) => {
+        reportFailure("comments", err);
         if (!cancelled) setLoadFailed(true);
       });
     return () => {
@@ -210,12 +216,14 @@ export function Comments({ slug }: { slug: string }) {
   async function postSavedDraft() {
     const text = draftRef.current;
     setPosting(true);
-    const result = await postAfterSignIn(() =>
-      fetch(`/api/posts/${slug}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      }),
+    const result = await postAfterSignIn(
+      () =>
+        fetch(`/api/posts/${slug}/comments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        }),
+      (err) => reportFailure("comments", err),
     );
     if (result.ok) {
       setComments((prev) => [...(prev ?? []), result.comment as Comment]);
@@ -265,6 +273,7 @@ export function Comments({ slug }: { slug: string }) {
           requestSignIn("profile");
           return;
         }
+        if (res.status !== 429) reportFailure("comments", new HttpError(res.status, "post comment"));
         setError(res.status === 429 ? data.error : POST_FAILED);
         return;
       }
@@ -272,7 +281,8 @@ export function Comments({ slug }: { slug: string }) {
       setNewId(data.comment.id);
       announce("Comment posted");
       clearPosted(text);
-    } catch {
+    } catch (err) {
+      reportFailure("comments", err);
       setError(NETWORK_FAILED);
     } finally {
       setPosting(false);
@@ -295,6 +305,7 @@ export function Comments({ slug }: { slug: string }) {
       });
       const data = await res.json();
       if (!res.ok) {
+        reportFailure("comments", new HttpError(res.status, "post reply"));
         setReplyError("Couldn’t post that. Try again.");
         return;
       }
@@ -304,7 +315,8 @@ export function Comments({ slug }: { slug: string }) {
       setReplyingTo(null);
       announce("Reply posted");
       focusAfterRender(`reply-btn-${parentId}`);
-    } catch {
+    } catch (err) {
+      reportFailure("comments", err);
       setReplyError("Couldn’t reach the server. Check your connection and try again.");
     } finally {
       setReplyPosting(false);
@@ -316,12 +328,13 @@ export function Comments({ slug }: { slug: string }) {
     setDeleteError(null);
     try {
       const res = await fetch(`/api/comments/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(`delete failed: ${res.status}`);
+      if (!res.ok) throw new HttpError(res.status, "delete comment");
       setConfirmingDelete(null);
       announce("Comment deleted");
       reload();
       focusAfterRender("comments-h");
-    } catch {
+    } catch (err) {
+      reportFailure("comments", err);
       setDeleteError({ id, message: "Couldn’t delete that. Try again." });
     } finally {
       setDeletingId(null);
@@ -334,13 +347,14 @@ export function Comments({ slug }: { slug: string }) {
     setDeleteError(null);
     try {
       const res = await fetch(`/api/comments/${c.id}/photo`, { method: "DELETE" });
-      if (!res.ok) throw new Error(`remove photo failed: ${res.status}`);
+      if (!res.ok) throw new HttpError(res.status, "remove comment photo");
       setConfirmingPhoto(null);
       announce("Photo removed");
       focusAfterRender(`delete-btn-${c.id}`);
       // Handles are unique, so this clears the photo on every comment by the same reader.
       setComments((prev) => prev?.map((x) => (x.handle === c.handle ? { ...x, image: null } : x)) ?? prev);
-    } catch {
+    } catch (err) {
+      reportFailure("comments", err);
       setDeleteError({ id: c.id, message: "Couldn’t remove that photo. Try again." });
     } finally {
       setRemovingPhotoId(null);

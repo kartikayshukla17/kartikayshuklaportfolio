@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react-router";
+import { shouldReport } from "./observability/failure";
 import { sentryDataCollection } from "./observability/sentryOptions";
 
 /**
@@ -18,4 +19,14 @@ Sentry.init({
 /** Ties later reports to the signed-in account by its internal id only — never email or handle. */
 export function setSentryUser(id: string | null): void {
   Sentry.setUser(id ? { id } : null);
+}
+
+/**
+ * For a failure the UI already handled: reports it, tagged with the feature `area`, only when it's
+ * ours to fix (a 5xx or an unexpected exception while online; see shouldReport).
+ */
+export function reportFailure(area: string, err: unknown): void {
+  if (shouldReport(err, typeof navigator === "undefined" ? true : navigator.onLine)) {
+    Sentry.captureException(err, { tags: { area } });
+  }
 }

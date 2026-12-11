@@ -2,6 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AvatarSettings } from "~/lib/avatar";
 import { avatarExtension, toAvatarImage } from "~/lib/avatarImage";
 import { type AvatarOptionKey, optionValues, renderAvatar, stepOption } from "~/lib/avatarStyle";
+import { HttpError } from "~/lib/observability/failure";
+import { reportFailure } from "~/lib/sentry.client";
 import { Avatar } from "./Avatar";
 import { ChevronLeftIcon, ChevronRightIcon, PhotoUploadIcon, RefreshIcon } from "./icons";
 
@@ -128,11 +130,12 @@ export function AvatarPicker({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: blob.url }),
       });
-      if (!res.ok) throw new Error(`photo save failed: ${res.status}`);
+      if (!res.ok) throw new HttpError(res.status, "photo save");
       moveFocus.current = true;
       photo.onChange(blob.url);
       setAnnouncement("Photo added");
-    } catch {
+    } catch (err) {
+      reportFailure("avatar", err);
       setPhotoError(UPLOAD_FAILED);
     } finally {
       setBusy(null);
@@ -145,11 +148,12 @@ export function AvatarPicker({
     setBusy("removing");
     try {
       const res = await fetch(`/api/users/${photo.userId}/photo`, { method: "DELETE" });
-      if (!res.ok) throw new Error(`photo remove failed: ${res.status}`);
+      if (!res.ok) throw new HttpError(res.status, "photo remove");
       moveFocus.current = true;
       photo.onChange(null);
       setAnnouncement("Photo removed");
-    } catch {
+    } catch (err) {
+      reportFailure("avatar", err);
       setPhotoError(REMOVE_FAILED);
     } finally {
       setBusy(null);

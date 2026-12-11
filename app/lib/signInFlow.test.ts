@@ -42,3 +42,20 @@ test("postAfterSignIn reports other failures and network errors", async () => {
     { ok: false, message: "Couldn’t reach the server. Check your connection and try again." },
   );
 });
+
+test("postAfterSignIn hands failures to report, but not a 429 or a success", async () => {
+  const seen: unknown[] = [];
+  const report = (err: unknown) => seen.push(err);
+  await postAfterSignIn(async () => json(200, { comment: { id: "c1" } }), report);
+  await postAfterSignIn(async () => json(429, { error: "Slow down" }), report);
+  assert.equal(seen.length, 0);
+
+  await postAfterSignIn(async () => json(500, { error: "boom" }), report);
+  assert.equal((seen[0] as { status?: number }).status, 500);
+
+  const offline = new TypeError("Failed to fetch");
+  await postAfterSignIn(async () => {
+    throw offline;
+  }, report);
+  assert.equal(seen[1], offline);
+});

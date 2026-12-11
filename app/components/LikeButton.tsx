@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { HttpError } from "~/lib/observability/failure";
+import { reportFailure } from "~/lib/sentry.client";
 import { HeartIcon } from "./icons";
 
 type LikeState = { count: number; liked: boolean };
@@ -49,12 +51,15 @@ export function LikeButton({ slug }: { slug: string }) {
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/posts/${slug}/like`)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new HttpError(res.status, "load likes");
+        return res.json();
+      })
       .then((data) => {
         // A click can land first: its answer is newer than this one.
         if (!cancelled) setState((s) => s ?? data);
       })
-      .catch(() => {});
+      .catch((err) => reportFailure("likes", err));
     return () => {
       cancelled = true;
     };
@@ -69,12 +74,13 @@ export function LikeButton({ slug }: { slug: string }) {
     setPending(true);
     try {
       const res = await fetch(`/api/posts/${slug}/like`, { method: "POST" });
-      if (!res.ok) throw new Error(`like failed: ${res.status}`);
+      if (!res.ok) throw new HttpError(res.status, "like");
       const next: LikeState = await res.json();
       setState(next);
       // Clicked before the count arrived: no optimistic heart, so the burst waits for the answer.
       if (!previous && next.liked && button.current) burst(button.current, burstDone);
-    } catch {
+    } catch (err) {
+      reportFailure("likes", err);
       setState(previous);
     } finally {
       setPending(false);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar } from "~/components/Avatar";
 import { BackLink } from "~/components/BackLink";
 import { AvatarPicker } from "~/components/AvatarPicker";
@@ -15,6 +15,8 @@ import { parseAvatarSettings, serializeAvatarSettings } from "~/lib/avatar";
 import { authClient } from "~/lib/auth-client";
 import { describeErrors } from "~/lib/contact";
 import { focusOnMount } from "~/lib/focusOnMount";
+import { HttpError } from "~/lib/observability/failure";
+import { reportFailure, setSentryUser } from "~/lib/sentry.client";
 import { nextStep } from "~/lib/signInFlow";
 
 type Role = "" | "student" | "professional";
@@ -35,6 +37,9 @@ const ACCOUNT_LOADING = ["Loading your account…", "Still loading your account�
 
 export default function Account() {
   const { data: session, isPending, refetch } = authClient.useSession();
+  // Error reports carry the signed-in reader's internal id, nothing else about them.
+  const userId = session?.user?.id ?? null;
+  useEffect(() => setSentryUser(userId), [userId]);
   const [accountDeleted, setAccountDeleted] = useState(false);
 
   return (
@@ -145,11 +150,13 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
           : { firstName: firstName.trim(), role, company: company.trim(), wantsNewPosts, avatar: avatarJson },
       );
       if (err) {
+        reportFailure("account", err);
         setError("Couldn’t save that. Try again.");
         return;
       }
       setSaved(true);
-    } catch {
+    } catch (err) {
+      reportFailure("account", err);
       setError("Couldn’t reach the server. Check your connection and try again.");
     } finally {
       setSaving(false);
@@ -294,11 +301,13 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
     try {
       const { error: err } = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
       if (err) {
+        reportFailure("account", err);
         setError("Couldn’t send a code. Try again.");
         return;
       }
       setStage("code");
-    } catch {
+    } catch (err) {
+      reportFailure("account", err);
       setError("Couldn’t reach the server. Check your connection and try again.");
     } finally {
       setSending(false);
@@ -316,13 +325,16 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
         body: JSON.stringify({ otp }),
       });
       if (!res.ok) {
+        // A wrong code is a 4xx and isn't reported; a 5xx here is ours.
+        reportFailure("account", new HttpError(res.status, "delete account"));
         setError("That code’s wrong or expired. Request a new one.");
         setFailedTries((n) => n + 1);
         return;
       }
       await authClient.signOut();
       onDeleted();
-    } catch {
+    } catch (err) {
+      reportFailure("account", err);
       setError("Couldn’t reach the server. Check your connection and try again.");
     } finally {
       setDeleting(false);

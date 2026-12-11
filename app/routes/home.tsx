@@ -13,6 +13,7 @@ import { Writing } from "~/components/Writing";
 import { SITE_URL, site } from "~/data/site";
 import { useInPageScroll } from "~/hooks/useInPageScroll";
 import { sendLetter } from "~/lib/contact";
+import { reportFailure } from "~/lib/sentry.client";
 
 export function meta({}: Route.MetaArgs) {
   const title = "Kartikay Shukla: full-stack developer, web, desktop and infrastructure";
@@ -40,10 +41,13 @@ export function meta({}: Route.MetaArgs) {
  */
 export async function clientAction({ request }: Route.ClientActionArgs) {
   const form = await request.formData();
-  return sendLetter(form, {
+  const result = await sendLetter(form, {
     accessKey: import.meta.env.VITE_WEB3FORMS_ACCESS_KEY,
     to: site.email,
   });
+  // Any Web3Forms refusal is worth knowing about (a bad key is a 4xx), so not an HttpError.
+  if (result.status === "failed") reportFailure("contact", new Error("contact send failed"));
+  return result;
 }
 
 export default function Home() {

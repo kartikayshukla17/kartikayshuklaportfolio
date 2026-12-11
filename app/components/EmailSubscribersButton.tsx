@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { authClient } from "~/lib/auth-client";
+import { HttpError } from "~/lib/observability/failure";
+import { reportFailure } from "~/lib/sentry.client";
 
 /** Admin-only (Kartikay — whoever's handle has no dot). The server re-checks ADMIN_EMAIL on
  * every request regardless, so this visibility check is a convenience, not the real gate. */
@@ -18,11 +20,13 @@ export function EmailSubscribersButton({ slug }: { slug: string }) {
       const res = await fetch(`/api/posts/${slug}/email-subscribers`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
+        reportFailure("email-subscribers", new HttpError(res.status, "email subscribers"));
         setError("Couldn’t send that. Try again.");
         return;
       }
       setResult(data);
-    } catch {
+    } catch (err) {
+      reportFailure("email-subscribers", err);
       setError("Couldn’t reach the server. Check your connection and try again.");
     } finally {
       setSending(false);
