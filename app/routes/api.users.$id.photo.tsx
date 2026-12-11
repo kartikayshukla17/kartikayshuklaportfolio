@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.users.$id.photo";
 import { getDb } from "~/db/client";
 import { isAdminEmail, isOwnAvatarUrl } from "~/lib/auth";
-import { auth } from "~/lib/auth.server";
+import { getAuth } from "~/lib/auth.server";
 import { ourBlobHost, removeUserPhoto, setUserPhoto } from "~/lib/userPhoto.server";
 
 /**
@@ -16,7 +16,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
 
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await getAuth().api.getSession({ headers: request.headers });
   if (!session) return Response.json({ error: "Sign in first" }, { status: 401 });
   const own = session.user.id === params.id;
 

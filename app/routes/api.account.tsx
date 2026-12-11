@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Route } from "./+types/api.account";
 import { getDb } from "~/db/client";
 import { comments, user } from "~/db/schema";
-import { auth } from "~/lib/auth.server";
+import { getAuth } from "~/lib/auth.server";
 import { deleteOrMarkComment } from "~/lib/commentModeration.server";
 import { deleteAvatarBlob } from "~/lib/userPhoto.server";
 
@@ -16,7 +16,7 @@ import { deleteAvatarBlob } from "~/lib/userPhoto.server";
 export async function action({ request }: Route.ActionArgs) {
   if (request.method !== "DELETE") return Response.json({ error: "Method not allowed" }, { status: 405 });
 
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await getAuth().api.getSession({ headers: request.headers });
   if (!session) return Response.json({ error: "Sign in first" }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));
@@ -24,7 +24,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (!otp) return Response.json({ error: "Enter the code" }, { status: 400 });
 
   try {
-    await auth.api.checkVerificationOTP({ body: { email: session.user.email, otp, type: "sign-in" } });
+    await getAuth().api.checkVerificationOTP({ body: { email: session.user.email, otp, type: "sign-in" } });
   } catch {
     return Response.json({ error: "wrong-or-expired" }, { status: 400 });
   }

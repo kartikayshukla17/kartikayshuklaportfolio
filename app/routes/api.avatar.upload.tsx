@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/react-router";
 import { type HandleUploadBody, handleUpload } from "@vercel/blob/client";
 import type { Route } from "./+types/api.avatar.upload";
-import { auth } from "~/lib/auth.server";
+import { getAuth } from "~/lib/auth.server";
 
 class UploadRefused extends Error {
   constructor(
@@ -31,7 +31,7 @@ export async function action({ request }: Route.ActionArgs) {
       request,
       body,
       onBeforeGenerateToken: async (pathname) => {
-        const session = await auth.api.getSession({ headers: request.headers });
+        const session = await getAuth().api.getSession({ headers: request.headers });
         if (!session) throw new UploadRefused("Sign in first", 401);
         if ((session.user as { profileComplete?: boolean }).profileComplete !== true) {
           throw new UploadRefused("Finish your profile first", 403);

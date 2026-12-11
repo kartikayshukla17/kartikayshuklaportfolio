@@ -24,11 +24,27 @@ async function resolveUniqueHandle(base: string, excludeUserId?: string): Promis
   );
 }
 
-export const auth = betterAuth(
-  authOptions({
-    database: drizzleAdapter(getDb(), { provider: "pg", schema }),
-    adminEmail: process.env.ADMIN_EMAIL,
-    sendOtp: sendOtpEmail,
-    resolveUniqueHandle,
-  }),
-);
+function createAuth() {
+  return betterAuth(
+    authOptions({
+      database: drizzleAdapter(getDb(), { provider: "pg", schema }),
+      adminEmail: process.env.ADMIN_EMAIL,
+      sendOtp: sendOtpEmail,
+      resolveUniqueHandle,
+    }),
+  );
+}
+
+export type Auth = ReturnType<typeof createAuth>;
+
+let cached: Auth | undefined;
+
+/**
+ * Lazy, like getDb: the whole server is one bundle, so building auth when this module loads would
+ * make every page — the build's prerender included — fail without DATABASE_URL. Only requests that
+ * actually use auth need it.
+ */
+export function getAuth(): Auth {
+  cached ??= createAuth();
+  return cached;
+}

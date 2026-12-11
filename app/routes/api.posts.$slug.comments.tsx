@@ -4,7 +4,7 @@ import type { Route } from "./+types/api.posts.$slug.comments";
 import { getDb } from "~/db/client";
 import { comments, rateLimits, user } from "~/db/schema";
 import { isAdminEmail } from "~/lib/auth";
-import { auth } from "~/lib/auth.server";
+import { getAuth } from "~/lib/auth.server";
 import { commentGate, commentVisibility, publicComment, validateCommentText } from "~/lib/comments";
 import { sendNewCommentNoticeEmail, sendReplyNotificationEmail } from "~/lib/email.server";
 import { checkRateLimit } from "~/lib/likes";
@@ -51,7 +51,7 @@ export async function loader({ params }: Route.LoaderArgs) {
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await getAuth().api.getSession({ headers: request.headers });
   if (!session) return Response.json({ error: "Sign in to comment" }, { status: 401 });
 
   if (commentGate({ profileComplete: (session.user as { profileComplete?: boolean }).profileComplete === true })) {

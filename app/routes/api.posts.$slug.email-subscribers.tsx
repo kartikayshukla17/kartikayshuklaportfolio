@@ -5,7 +5,7 @@ import { SITE_URL } from "~/data/site";
 import { getDb } from "~/db/client";
 import { postEmailSends, user } from "~/db/schema";
 import { isAdminEmail } from "~/lib/auth";
-import { auth } from "~/lib/auth.server";
+import { getAuth } from "~/lib/auth.server";
 import { sendNewPostEmail } from "~/lib/email.server";
 import { postsBySlug } from "~/lib/postRegistry";
 import { selectBatch, signUnsubscribeToken } from "~/lib/subscribers";
@@ -15,7 +15,7 @@ const BATCH_SIZE = 100; // Resend's free plan allows 100 emails a day.
 export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
 
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await getAuth().api.getSession({ headers: request.headers });
   if (!session || !isAdminEmail(session.user.email, process.env.ADMIN_EMAIL)) {
     return Response.json({ error: "Not allowed" }, { status: 403 });
   }
