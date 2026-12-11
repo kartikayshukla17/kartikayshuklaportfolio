@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { optOutFromSearch, pageview, setAnalyticsOptOut, stripUtm } from "./analytics.ts";
+import { optOutFromSearch, pageview, routePattern, setAnalyticsOptOut, stripUtm } from "./analytics.ts";
 
 test("stripUtm drops only utm params and keeps the rest", () => {
   assert.equal(stripUtm("https://s.dev/blog/a?utm_source=x&utm_medium=social&a=1#h"), "https://s.dev/blog/a?a=1#h");
@@ -26,6 +26,18 @@ test("first view keeps its utm and the outside referrer; the next uses the previ
   assert.deepEqual(pageview("/blog", "/blog/a", "https://t.co/xyz", "https://s.dev"), {
     url: "/blog",
     referrer: "https://s.dev/blog/a",
+  });
+});
+
+test("a page view keeps only utm params: tokens and other query strings never reach Umami", () => {
+  assert.deepEqual(pageview("/unsubscribe?token=abc.def", null, "", "https://s.dev"), { url: "/unsubscribe", referrer: "" });
+  assert.deepEqual(pageview("/blog/a?utm_source=x&token=1", null, "", "https://s.dev"), {
+    url: "/blog/a?utm_source=x",
+    referrer: "",
+  });
+  assert.deepEqual(pageview("/blog", "/unsubscribe?token=abc", "", "https://s.dev"), {
+    url: "/blog",
+    referrer: "https://s.dev/unsubscribe",
   });
 });
 
@@ -55,4 +67,15 @@ test("tracking is a no-op without Umami", async () => {
   const { trackEvent, trackPageview } = await import("../umami.ts");
   assert.doesNotThrow(() => trackEvent("share", { post: "a", network: "x" }));
   assert.doesNotThrow(() => trackPageview("/", ""));
+});
+
+test("routePattern groups posts under one route", () => {
+  assert.equal(routePattern("/blog/why-x", { slug: "why-x" }), "/blog/[slug]");
+  assert.equal(routePattern("/blog", {}), "/blog");
+  assert.equal(routePattern("/", {}), "/");
+});
+
+test("routePattern replaces whole segments only", () => {
+  assert.equal(routePattern("/blog/blog", { slug: "blog" }), "/blog/[slug]");
+  assert.equal(routePattern("/api/auth/sign-in/email", { "*": "sign-in/email" }), "/api/auth/[...rest]");
 });

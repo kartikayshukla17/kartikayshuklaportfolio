@@ -5,13 +5,17 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLocation,
+  useParams,
 } from "react-router";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 
 import * as Sentry from "@sentry/react-router";
 import { useEffect } from "react";
 import type { Route } from "./+types/root";
 import { Analytics } from "./components/Analytics";
 import { DevAgentation } from "./components/DevAgentation";
+import { routePattern } from "./lib/observability/analytics";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -76,10 +80,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  const location = useLocation();
+  const params = useParams();
   return (
     <>
       <Outlet />
       {isProduction && umamiWebsiteId && <Analytics />}
+      {isProduction && (
+        <SpeedInsights
+          route={routePattern(location.pathname, params)}
+          // Query strings stay out: /unsubscribe carries a signed token, shares a utm tag.
+          beforeSend={(event) => ({ ...event, url: event.url.split("?")[0] })}
+        />
+      )}
     </>
   );
 }
