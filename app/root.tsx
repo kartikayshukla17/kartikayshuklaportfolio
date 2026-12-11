@@ -7,6 +7,8 @@ import {
   ScrollRestoration,
 } from "react-router";
 
+import * as Sentry from "@sentry/react-router";
+import { useEffect } from "react";
 import type { Route } from "./+types/root";
 import { DevAgentation } from "./components/DevAgentation";
 import "./app.css";
@@ -65,6 +67,12 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let heading = "Something broke";
   let details = "The page hit an error. Reload it, or go back to the home page.";
   let stack: string | undefined;
+
+  // A 404 or other thrown response is expected; anything else is a real error worth a report. In an
+  // effect, so it runs once in the browser: errors on the server already reach Sentry via handleError.
+  useEffect(() => {
+    if (!isRouteErrorResponse(error)) Sentry.captureException(error);
+  }, [error]);
 
   if (isRouteErrorResponse(error)) {
     heading = error.status === 404 ? "Page not found" : `Error ${error.status}`;

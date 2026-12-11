@@ -16,4 +16,5 @@ export default [
   route("api/users/:id/photo", "routes/api.users.$id.photo.tsx"),
   route("api/avatar/upload", "routes/api.avatar.upload.tsx"),
   route("api/auth/*", "routes/api.auth.$.tsx"),
+  route("monitoring", "routes/monitoring.tsx"),
 ] satisfies RouteConfig;
