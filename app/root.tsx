@@ -10,6 +10,7 @@ import {
 import * as Sentry from "@sentry/react-router";
 import { useEffect } from "react";
 import type { Route } from "./+types/root";
+import { Analytics } from "./components/Analytics";
 import { DevAgentation } from "./components/DevAgentation";
 import "./app.css";
 
@@ -31,6 +32,10 @@ export const links: Route.LinksFunction = () => [
  * Runs before first paint: picks the saved or system theme (no flash of the
  * wrong ground) and arms the one-time hero entrance.
  */
+/** Analytics (Umami, Speed Insights) count production only; previews and local dev send nothing. */
+const isProduction = import.meta.env.VITE_VERCEL_ENV === "production";
+const umamiWebsiteId = import.meta.env.VITE_UMAMI_WEBSITE_ID;
+
 const bootScript = `(function(){var d=document.documentElement;try{var s=localStorage.getItem("theme");var dark=s?s==="dark":matchMedia("(prefers-color-scheme: dark)").matches;d.dataset.theme=dark?"dark":"light"}catch(e){d.dataset.theme="light"}d.classList.add("m-enter");document.addEventListener("touchstart",function(){},{passive:true})})();`;
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -42,6 +47,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="theme-color" content="#f2f2f4" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
+        {isProduction && umamiWebsiteId && (
+          // Served from our own domain (vercel.json rewrite + routes/stats.api.send.tsx). Auto-tracking
+          // is off: <Analytics /> sends the page views. No cookies.
+          <script
+            defer
+            src="/stats/script.js"
+            data-website-id={umamiWebsiteId}
+            data-host-url="/stats"
+            data-auto-track="false"
+          />
+        )}
         <Meta />
         <Links />
       </head>
@@ -60,7 +76,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      {isProduction && umamiWebsiteId && <Analytics />}
+    </>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

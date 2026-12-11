@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
 import { clearDraft, readDraft, safeStorage, writeDraft } from "~/lib/commentDraft";
 import { COMMENT_ERROR_TEXT, MAX_COMMENT_LENGTH, linkifyAndEscape, relativeTime, validateCommentText } from "~/lib/comments";
+import { setAnalyticsOptOut } from "~/lib/observability/analytics";
 import { HttpError } from "~/lib/observability/failure";
 import { reportFailure, setSentryUser } from "~/lib/sentry.client";
 import { NETWORK_FAILED, POST_FAILED, nextStep, postAfterSignIn, type Step } from "~/lib/signInFlow";
@@ -362,6 +363,10 @@ export function Comments({ slug }: { slug: string }) {
   }
 
   const isAdmin = !!session?.user && !session.user.handle.includes(".");
+  // Kartikay's own reading shouldn't count: signing in as admin opts this browser out of Umami.
+  useEffect(() => {
+    if (isAdmin) setAnalyticsOptOut(true, safeStorage());
+  }, [isAdmin]);
   // An unfinished profile still has its placeholder handle (new.…): nothing to show as yet.
   const profileComplete = nextStep(session) === "done";
   const signedIn = !!session?.user && profileComplete;
