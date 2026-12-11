@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { shareLinks } from "~/lib/share";
+import { trackEvent } from "~/lib/umami";
 import { CopiedIcon, LinkIcon, LinkedInIcon, XIcon } from "./icons";
 import { Tooltip } from "./Tooltip";
 
@@ -22,8 +23,9 @@ const ANNOUNCE: Record<CopyState, string> = {
  * the same 36px box, hover, press and tooltip. X and LinkedIn open the network's composer in a new
  * tab with the post in it. Copy link swaps its icon for a tick, as the email pill's copy button does,
  * and says so to screen readers. The last tooltip lines up with its right edge, on the column's edge.
+ * Each button counts a `share` event for the post (`slug`); Copy counts only when the copy worked.
  */
-export function ShareLinks({ url, title }: { url: string; title: string }) {
+export function ShareLinks({ url, title, slug }: { url: string; title: string; slug: string }) {
   const links = shareLinks(url, title);
   const [state, setState] = useState<CopyState>("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -33,7 +35,8 @@ export function ShareLinks({ url, title }: { url: string; title: string }) {
   const copy = async () => {
     let next: CopyState = "copied";
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(links.copy);
+      trackEvent("share", { post: slug, network: "copy" });
     } catch {
       next = "failed";
     }
@@ -45,12 +48,26 @@ export function ShareLinks({ url, title }: { url: string; title: string }) {
   return (
     <div className="share">
       <Tooltip label="Share on X">
-        <a className="icon-link" href={links.x} target="_blank" rel="noreferrer" aria-label="Share on X">
+        <a
+          className="icon-link"
+          href={links.x}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Share on X"
+          onClick={() => trackEvent("share", { post: slug, network: "x" })}
+        >
           <XIcon />
         </a>
       </Tooltip>
       <Tooltip label="Share on LinkedIn">
-        <a className="icon-link" href={links.linkedin} target="_blank" rel="noreferrer" aria-label="Share on LinkedIn">
+        <a
+          className="icon-link"
+          href={links.linkedin}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Share on LinkedIn"
+          onClick={() => trackEvent("share", { post: slug, network: "linkedin" })}
+        >
           <LinkedInIcon />
         </a>
       </Tooltip>

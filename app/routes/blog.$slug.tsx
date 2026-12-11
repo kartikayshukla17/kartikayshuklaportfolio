@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Route } from "./+types/blog.$slug";
 import { AuthorByline, AuthorCard } from "~/components/AuthorCard";
 import { Comments } from "~/components/Comments";
@@ -8,6 +9,7 @@ import { LikeButton } from "~/components/LikeButton";
 import { Masthead } from "~/components/Masthead";
 import { ScrollProgress } from "~/components/ScrollProgress";
 import { ShareLinks } from "~/components/ShareLinks";
+import { trackEvent } from "~/lib/umami";
 import { SITE_URL } from "~/data/site";
 import { postsBySlug } from "~/lib/postRegistry";
 
@@ -40,6 +42,7 @@ export function meta({ params }: Route.MetaArgs) {
 export default function BlogPost({ params }: Route.ComponentProps) {
   const post = postsBySlug[params.slug];
   const { Component } = post;
+  const endRef = useReadToEnd(post.slug);
 
   return (
     <div className="page">
@@ -52,11 +55,12 @@ export default function BlogPost({ params }: Route.ComponentProps) {
           <h1 className="post__title">{post.title}</h1>
           <div className="post__byline-row">
             <AuthorByline author={post.author} date={post.date} readingMinutes={post.readingMinutes} />
-            <ShareLinks url={`${SITE_URL}/blog/${post.slug}`} title={post.title} />
+            <ShareLinks url={`${SITE_URL}/blog/${post.slug}`} title={post.title} slug={post.slug} />
           </div>
           <div className="prose post__body">
             <Component />
           </div>
+          <div ref={endRef} aria-hidden="true" />
 
           <LikeButton slug={post.slug} />
           <EmailSubscribersButton slug={post.slug} />
@@ -72,4 +76,24 @@ export default function BlogPost({ params }: Route.ComponentProps) {
       <ScrollProgress headings=".post__body h2, #comments-h" intro="Intro" />
     </div>
   );
+}
+
+/**
+ * Counts a `read-to-end` event, once per page view, when the end of the post body scrolls into view:
+ * the difference between a post that was opened and one that was read.
+ */
+function useReadToEnd(slug: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const end = ref.current;
+    if (!end || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      trackEvent("read-to-end", { post: slug });
+      observer.disconnect();
+    });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [slug]);
+  return ref;
 }
