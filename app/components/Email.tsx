@@ -53,7 +53,9 @@ export function Email({ email }: { email: string }) {
       <a ref={linkRef} className="email__link" href={`mailto:${email}`}>
         {email}
       </a>
-      <Tooltip label={TOOLTIP[state]} keepOnPress>
+      {/* end-aligned: the copy button ends the row, and a centred bubble ran past a 320px phone's
+          edge, widening the page even while hidden */}
+      <Tooltip label={TOOLTIP[state]} align="end" keepOnPress>
         <button
           type="button"
           className="email__copy"

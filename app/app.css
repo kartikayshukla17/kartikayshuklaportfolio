@@ -319,10 +319,12 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   html.theme-switching .theme-toggle svg { transition: opacity 300ms var(--ease-swap), transform 300ms var(--ease-swap), filter 300ms var(--ease-swap) !important; }
 }
 
-@media (max-width: 479px) {
+/* Avatar, five links and the toggle need 490px in one row, which the column has from 560px.
+   Below that the links move to a row of their own, one line across the column: the outer links'
+   padding hangs past both edges, so "Work" starts under the avatar and "Contact" ends at the
+   column's edge, and space-between spreads the words. Wrap stays as the fallback for enlarged text. */
+@media (max-width: 559px) {
   .masthead__top { flex-wrap: wrap; row-gap: 12px; }
-  /* Row 2 spans the column: the outer links' 14px padding hangs past both edges, so
-     "Work" sits under the avatar and "Contact" ends under the toggle's icon */
   .nav {
     order: 3;
     flex: none;
@@ -333,6 +335,13 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
     gap: 0;
   }
   .theme-tip { margin-inline-start: auto; }
+}
+/* 14px link padding needs ~400px of viewport; phones get 4px, still 44px tall and 41px+ wide.
+   The hover and current-section pill keeps its roomy shape around the tighter link. */
+@media (max-width: 479px) {
+  .nav { width: calc(100% + 8px); margin-inline: -4px; }
+  .nav a { padding-inline: 4px; }
+  .nav a::after { inset: 4px -8px; }
 }
 
 /* ---------- Intro ---------- */
@@ -1686,18 +1695,26 @@ textarea.field {
   font: 500 0.75rem/1.35 var(--sans);
   white-space: nowrap;
   pointer-events: none;
+  /* Closed, it takes no layout at all: a hidden bubble still counts toward the page's width, and
+     one centred on a control near a phone's edge made the page scroll sideways. `display` joins
+     the transition so the fade still runs; without allow-discrete support it simply snaps. */
+  display: none;
   opacity: 0;
   transform: scale(0.97);
   /* exit: quicker than the entrance */
-  transition: opacity 100ms var(--ease-out), transform 100ms var(--ease-out);
+  transition: opacity 100ms var(--ease-out), transform 100ms var(--ease-out), display 100ms allow-discrete;
 }
 /* bridge across the 6px gap, so the pointer can move onto the tooltip (WCAG 1.4.13) */
 .tip__bubble::before { content: ""; position: absolute; inset: -6px 0 100%; }
 .tip__bubble[data-open] {
+  display: block;
   pointer-events: auto;
   opacity: 1;
   transform: none;
   transition-duration: 125ms;
+}
+@starting-style {
+  .tip__bubble[data-open] { opacity: 0; transform: scale(0.97); }
 }
 /* the next tooltip after one just closed: no delay, no animation */
 .tip__bubble[data-instant] { transition-duration: 0ms; }

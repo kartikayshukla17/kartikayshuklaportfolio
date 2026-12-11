@@ -59,7 +59,9 @@ export function ShareLinks({ url, title, slug }: { url: string; title: string; s
           <XIcon />
         </a>
       </Tooltip>
-      <Tooltip label="Share on LinkedIn">
+      {/* end-aligned like Copy link: centred, its hidden bubble ran past a phone's right edge and
+          widened the page, so it slid sideways after a pinch-zoom */}
+      <Tooltip label="Share on LinkedIn" align="end">
         <a
           className="icon-link"
           href={links.linkedin}
