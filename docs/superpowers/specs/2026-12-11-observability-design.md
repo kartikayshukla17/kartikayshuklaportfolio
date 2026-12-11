@@ -84,3 +84,20 @@ Vercel preview deployment (Sentry) and on production after merge (Umami, Speed I
 
 Umami Cloud website (website ID), Sentry project (DSN, org, project, auth token with source map upload
 scope), enable Speed Insights in the Vercel project, then set the env vars in Vercel.
+
+## Changes made during the build
+
+- **`sendDefaultPii` no longer exists** in `@sentry/react-router` 11. Its replacement, `dataCollection`
+  (`app/lib/observability/sentryOptions.ts`), turns off cookies, headers, query strings, bodies, stack-frame
+  variables and automatic user info, and is typed `ExhaustiveDataCollection`, so a Sentry update that adds a
+  category fails the typecheck until someone decides on it.
+- **Query strings never reach Umami or Speed Insights.** `/unsubscribe?token=…` carries a signed token, so
+  page views keep only `utm_*` params and Speed Insights drops the query entirely.
+- **Account deletion reports a 5xx.** A wrong code (4xx) is still not reported.
+- **Contact-form failures are reported from `home.tsx`'s `clientAction`**, where the send happens, rather
+  than from `ContactLetter.tsx`.
+- **The best-effort catches in the comments and email-subscribers routes report too**, so database failures
+  there aren't silent. Sentry skips an error object it has already sent, so a failed email isn't reported twice.
+- **Local Node is 22.17**, below the project's `>=22.22.0`, so `npm test` needs
+  `NODE_OPTIONS=--experimental-strip-types` and `react-router typegen` refuses to run. Types were checked
+  with `npx tsc` against the route types already generated. The two new routes don't import generated types.
