@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-router";
 import { eq } from "drizzle-orm";
 import type { Route } from "./+types/api.posts.$slug.email-subscribers";
 import { SITE_URL } from "~/data/site";
@@ -47,8 +48,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     try {
       await sendNewPostEmail(email, { postTitle: post.title, postUrl, unsubscribeUrl });
       await db.insert(postEmailSends).values({ slug: params.slug, userId: id }).onConflictDoNothing();
-    } catch {
-      // Best-effort: this subscriber isn't recorded as sent, so a later click retries them.
+    } catch (err) {
+      // Best-effort: this subscriber isn't recorded as sent, so a later click retries them. A failed
+      // send was already reported by sendMail (Sentry skips the same error twice); a DB failure wasn't.
+      Sentry.captureException(err, { tags: { area: "email-subscribers" } });
     }
   }
 

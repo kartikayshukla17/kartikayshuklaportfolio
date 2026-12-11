@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-router";
 import { type HandleUploadBody, handleUpload } from "@vercel/blob/client";
 import type { Route } from "./+types/api.avatar.upload";
 import { auth } from "~/lib/auth.server";
@@ -48,6 +49,7 @@ export async function action({ request }: Route.ActionArgs) {
   } catch (err) {
     if (err instanceof UploadRefused) return Response.json({ error: err.message }, { status: err.status });
     console.error("Avatar upload token failed", err);
+    Sentry.captureException(err, { tags: { area: "avatar" } });
     return Response.json({ error: "Upload failed" }, { status: 400 });
   }
 }

@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-router";
 import { del } from "@vercel/blob";
 import { eq } from "drizzle-orm";
 import type { Db } from "~/db/client";
@@ -21,6 +22,7 @@ export async function deleteAvatarBlob(url: string | null | undefined, userId: s
     await del(url);
   } catch (err) {
     console.error("Couldn't delete avatar blob", url, err);
+    Sentry.captureException(err, { tags: { area: "avatar" } });
   }
 }
 

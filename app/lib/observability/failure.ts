@@ -20,3 +20,20 @@ export function shouldReport(err: unknown, online: boolean): boolean {
   if (err && typeof err === "object" && "status" in err && typeof err.status === "number") return err.status >= 500;
   return true;
 }
+
+/**
+ * Runs `run`; if it rejects, hands the error and `tags` to `capture` once and rethrows the same error,
+ * so callers behave exactly as they did before the report was added.
+ */
+export async function captureAndRethrow<T>(
+  run: () => Promise<T>,
+  tags: Record<string, string>,
+  capture: (err: unknown, tags: Record<string, string>) => void,
+): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    capture(err, tags);
+    throw err;
+  }
+}

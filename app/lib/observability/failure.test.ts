@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HttpError, shouldReport } from "./failure.ts";
+import { HttpError, captureAndRethrow, shouldReport } from "./failure.ts";
 
 test("5xx is reported, 4xx is not", () => {
   assert.equal(shouldReport(new HttpError(500, "like"), true), true);
@@ -33,4 +33,20 @@ test("aborted requests are not reported", () => {
 test("unexpected exceptions online are reported", () => {
   assert.equal(shouldReport(new TypeError("Failed to fetch"), true), true);
   assert.equal(shouldReport(new Error("boom"), true), true);
+});
+
+test("captureAndRethrow passes the value through and captures nothing on success", async () => {
+  const seen: unknown[] = [];
+  assert.equal(await captureAndRethrow(async () => 7, { a: "b" }, (e) => seen.push(e)), 7);
+  assert.equal(seen.length, 0);
+});
+
+test("captureAndRethrow captures once with tags and rethrows the same error", async () => {
+  const boom = new Error("smtp down");
+  const seen: [unknown, Record<string, string>][] = [];
+  await assert.rejects(
+    captureAndRethrow(() => Promise.reject(boom), { email_kind: "otp" }, (e, t) => seen.push([e, t])),
+    (e) => e === boom,
+  );
+  assert.deepEqual(seen, [[boom, { email_kind: "otp" }]]);
 });

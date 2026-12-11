@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-router";
 import { and, asc, eq } from "drizzle-orm";
 import type { Route } from "./+types/api.posts.$slug.comments";
 import { getDb } from "~/db/client";
@@ -118,8 +119,10 @@ export async function action({ request, params }: Route.ActionArgs) {
         commentText: text,
       });
     }
-  } catch {
-    // Best-effort: the comment is saved either way, even if the notification email fails.
+  } catch (err) {
+    // Best-effort: the comment is saved either way, even if the notification email fails. A failed
+    // send was already reported by sendMail (Sentry skips the same error twice); a DB failure wasn't.
+    Sentry.captureException(err, { tags: { area: "comments" } });
   }
 
   return Response.json({ comment: { ...comment, deleted: false,
