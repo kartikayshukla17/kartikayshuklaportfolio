@@ -31,7 +31,8 @@ export default function Privacy() {
             <p>
               This page covers the part of the site that asks for anything: signing up to comment.
               Reading posts and liking them needs nothing from you — a like is just a random id in a
-              cookie, not tied to any account.
+              cookie, not tied to any account. Reading does send anonymous counts, described under
+              “What's measured”.
             </p>
 
             <h2>What's stored</h2>
@@ -102,6 +103,25 @@ export default function Privacy() {
               with nothing of yours left in it — no text, no handle. Signing up again afterwards starts
               a brand-new account.
             </p>
+
+            <h2>What's measured</h2>
+            <p>Three services help Kartikay see how the site is doing. None of them sets a cookie or
+              follows you to other sites.</p>
+            <ul>
+              <li>Umami counts page views. For each view it records the page, the site that sent you
+                there, your browser, operating system, device type and screen size, and the country
+                and city your IP address points to. The IP address is used for that lookup and not
+                kept. Views on the same day count as one visitor through a code that changes every
+                day, so nothing links your visits across days or to your account. It also counts when
+                someone uses a share button and when someone reaches the end of a post.</li>
+              <li>Vercel Speed Insights measures how quickly pages load and respond, with nothing tied
+                to you.</li>
+              <li>Sentry receives a report when something on the site breaks, so it can be fixed. If
+                you're signed in, the report includes your account's internal id — never your email,
+                handle, comment text or IP address.</li>
+            </ul>
+            <p>These requests go through this site's own address rather than straight to each
+              service, so content blockers don't drop them.</p>
 
             <h2>Questions</h2>
             <p>
