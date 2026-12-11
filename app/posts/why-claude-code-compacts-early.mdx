@@ -6,9 +6,9 @@ description: Context rot pushed Anthropic to cut its coding agent's working cont
 
 A few weeks ago Claude Code started summarizing my sessions much earlier than I remembered. I'd be about forty percent into what I thought was a one-million-token window, and it would compact anyway. I assumed it was a bug.
 
-It wasn't. In the changelog for Claude Code 2.1.334, Anthropic lowered the default auto-compact point on its 1M-context models from around 967,000 tokens to about 400,000, or forty percent of the advertised window. The agent now stops to summarize with more than half the room still unused.
+It wasn't. In the [changelog for Claude Code 2.1.334](https://code.claude.com/docs/en/changelog), Anthropic lowered the default auto-compact point on its 1M-context models from around 967,000 tokens to about 400,000, or forty percent of the advertised window. The agent now stops to summarize with more than half the room still unused.
 
-Anthropic's docs give the reason a name: context rot.
+[Anthropic's docs](https://platform.claude.com/docs/en/build-with-claude/context-windows) give the reason a name: context rot.
 
 ## Context rot
 
@@ -18,11 +18,11 @@ Anthropic is blunt about what follows. By the time a session fills up enough to 
 
 ## The research behind it
 
-In mid-2025, Chroma published a report that ran 18 models from the Claude, GPT, Gemini and Qwen3 families through variations on the standard "needle in a haystack" test, at 8 input lengths and 11 needle positions per model. The main finding held for every model: performance fell as input length grew, even on tasks that are trivial at short lengths. One detail stood out to me. Across roughly 194,000 model calls, outright refusals ("I don't know") made up under 0.04% of the total. The models almost never admitted they were lost. They gave wrong answers with the same confidence as right ones.
+In mid-2025, Chroma [published a report](https://www.trychroma.com/research/context-rot) that ran 18 models from the Claude, GPT, Gemini and Qwen3 families through variations on the standard "needle in a haystack" test, at 8 input lengths and 11 needle positions per model. The main finding held for every model: performance fell as input length grew, even on tasks that are trivial at short lengths. One detail stood out to me. Across roughly 194,000 model calls, outright refusals ("I don't know") made up under 0.04% of the total. The models almost never admitted they were lost. They gave wrong answers with the same confidence as right ones.
 
-A 2023 Stanford and Berkeley paper, "Lost in the Middle," came at the same effect from another angle. Accuracy depends on *where* the relevant fact sits in the context, as well as on how much context there is. On a 20-document question-answering task, GPT-3.5-Turbo scored highest when the answer sat in the first or last document, and dropped more than 20 points when it sat in the middle. That U-shaped curve shows up across model families, so you can't write it off as one vendor's quirk.
+A 2023 Stanford and Berkeley paper, ["Lost in the Middle,"](https://arxiv.org/abs/2307.03172) came at the same effect from another angle. Accuracy depends on *where* the relevant fact sits in the context, as well as on how much context there is. On a 20-document question-answering task, GPT-3.5-Turbo scored highest when the answer sat in the first or last document, and dropped more than 20 points when it sat in the middle. That U-shaped curve shows up across model families, so you can't write it off as one vendor's quirk.
 
-NoLiMa, a more recent benchmark, tested 13 models and found the damage at context lengths most people would still call short. At 32,000 tokens, a fraction of the windows now sold as "long context," most of the 13 fell below half their own short-context accuracy. Even GPT-4o went from near-perfect on the short version of the task to roughly 70% at 32K.
+[NoLiMa](https://arxiv.org/abs/2502.05167), a more recent benchmark, tested 13 models and found the damage at context lengths most people would still call short. At 32,000 tokens, a fraction of the windows now sold as "long context," most of the 13 fell below half their own short-context accuracy. Even GPT-4o went from near-perfect on the short version of the task to roughly 70% at 32K.
 
 ## Confident and wrong
 
@@ -34,4 +34,4 @@ Quality would justify the change on its own, and cost points the same way. Atten
 
 ## How I work now
 
-I stopped treating more context as a free upgrade. I split work into smaller sessions on purpose. I run `/compact` myself, with a short note on what I'm about to do next, instead of waiting for Claude Code to do it mid-thought. And I start a fresh session for a new task rather than dragging the old one's history along out of habit. The research says a model gets worse as the conversation runs on, so I'd rather hand it a short, clean window than a long one it's already losing track of.
+I stopped treating more context as a free upgrade. I split work into smaller sessions on purpose. I run [`/compact`](https://code.claude.com/docs/en/commands) myself, with a short note on what I'm about to do next, instead of waiting for Claude Code to do it mid-thought. And I start a fresh session for a new task rather than dragging the old one's history along out of habit. The research says a model gets worse as the conversation runs on, so I'd rather hand it a short, clean window than a long one it's already losing track of.
