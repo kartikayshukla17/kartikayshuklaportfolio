@@ -16,6 +16,7 @@ import type { Route } from "./+types/root";
 import { Analytics } from "./components/Analytics";
 import { DevAgentation } from "./components/DevAgentation";
 import { routePattern } from "./lib/observability/analytics";
+import { UMAMI_SCRIPT_ID } from "./lib/umami";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -55,6 +56,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           // Served from our own domain (vercel.json rewrite + routes/stats.api.send.tsx). Auto-tracking
           // is off: <Analytics /> sends the page views. No cookies.
           <script
+            id={UMAMI_SCRIPT_ID}
             defer
             src="/stats/script.js"
             data-website-id={umamiWebsiteId}
@@ -104,8 +106,12 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   // A 404 or other thrown response is expected; anything else is a real error worth a report. In an
   // effect, so it runs once in the browser: errors on the server already reach Sentry via handleError.
+  // In production React Router replaces a server error with a bare "Unexpected Server Error" before
+  // it reaches the browser; the server already reported the real one.
   useEffect(() => {
-    if (!isRouteErrorResponse(error)) Sentry.captureException(error);
+    if (isRouteErrorResponse(error)) return;
+    if (error instanceof Error && error.message === "Unexpected Server Error") return;
+    Sentry.captureException(error);
   }, [error]);
 
   if (isRouteErrorResponse(error)) {

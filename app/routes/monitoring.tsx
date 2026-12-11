@@ -15,5 +15,11 @@ export async function action({ request }: { request: Request }) {
     headers: { "Content-Type": "application/x-sentry-envelope" },
     body,
   });
-  return new Response(null, { status: upstream.status });
+  // Pass Sentry's rate-limit answer back, so the browser SDK backs off when told to.
+  const headers = new Headers();
+  for (const name of ["Retry-After", "X-Sentry-Rate-Limits"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new Response(null, { status: upstream.status, headers });
 }

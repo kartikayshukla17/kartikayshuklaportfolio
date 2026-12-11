@@ -1,9 +1,10 @@
 import { PassThrough } from "node:stream";
 
 import * as Sentry from "@sentry/react-router";
-import { sentryDataCollection } from "./lib/observability/sentryOptions";
+import { redactEmails, sentryDataCollection } from "./lib/observability/sentryOptions";
 
-import type { EntryContext, RouterContextProvider } from "react-router";
+import type { EntryContext, HandleErrorFunction, RouterContextProvider } from "react-router";
+import { isRouteErrorResponse } from "react-router";
 import { createReadableStreamFromReadable } from "@react-router/node";
 import { ServerRouter } from "react-router";
 import { isbot } from "isbot";
@@ -17,10 +18,20 @@ Sentry.init({
   environment: process.env.VERCEL_ENV ?? "development",
   enabled: process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview",
   dataCollection: sentryDataCollection,
+  beforeSend: redactEmails,
 });
 
-/** Reports loader, action and render errors (API routes included) to Sentry, and still logs them. */
-export const handleError = Sentry.createSentryHandleError({ logErrors: true });
+const sentryHandleError = Sentry.createSentryHandleError({ logErrors: true });
+
+/**
+ * Reports loader, action and render errors (API routes included) to Sentry, and still logs them.
+ * React Router also passes its own 4xx responses here (no matching route, wrong method): a bot
+ * probing /wp-login.php is not an error, so those are skipped.
+ */
+export const handleError: HandleErrorFunction = (error, args) => {
+  if (isRouteErrorResponse(error) && error.status < 500) return;
+  sentryHandleError(error, args);
+};
 
 export const streamTimeout = 5_000;
 
@@ -93,6 +104,7 @@ async function handleRequest(
           // reject and get logged in handleDocumentRequest.
           if (shellRendered) {
             console.error(error);
+            Sentry.captureException(error);
           }
         },
       },

@@ -23,8 +23,9 @@ export function optOutFromSearch(search: string): boolean | null {
 /**
  * The page view to send for `current` (path + search). The first view of a visit keeps the outside
  * referrer (t.co, a search engine); later in-app navigations name the page the reader came from, so
- * a source is credited once rather than on every page. Only utm_* params are kept: other query
- * strings can carry secrets (/unsubscribe's signed token) and Umami has no use for them.
+ * a source is credited once rather than on every page. Only utm_* params are kept, and referrers lose
+ * their query: query strings can carry secrets (/unsubscribe's signed token) and Umami has no use
+ * for them.
  */
 export function pageview(
   current: string,
@@ -35,8 +36,19 @@ export function pageview(
   const url = new URL(current, origin);
   const utm = new URLSearchParams([...url.searchParams].filter(([key]) => key.startsWith("utm_")));
   const query = utm.size ? `?${utm}` : "";
-  const referrer = previous === null ? documentReferrer : origin + new URL(previous, origin).pathname;
+  const referrer = previous === null ? withoutQuery(documentReferrer) : origin + new URL(previous, origin).pathname;
   return { url: url.pathname + query, referrer };
+}
+
+/** A referrer's origin and path only. Its query can be a secret (our /unsubscribe token) or a search. */
+function withoutQuery(referrer: string): string {
+  if (!referrer) return "";
+  try {
+    const url = new URL(referrer);
+    return url.origin + url.pathname;
+  } catch {
+    return "";
+  }
 }
 
 /** Sets or clears Umami's opt-out flag. Never throws: blocked storage just means it isn't remembered. */

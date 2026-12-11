@@ -10,6 +10,9 @@ import { focusOnMount } from "~/lib/focusOnMount";
 import { user } from "~/db/schema";
 import { verifyUnsubscribeToken } from "~/lib/subscribers";
 
+/** This page's URL carries a signed token: links out of it must not send it on as the referrer. */
+export const meta: Route.MetaFunction = () => [{ name: "referrer", content: "no-referrer" }];
+
 export async function loader({ request }: Route.LoaderArgs) {
   const token = new URL(request.url).searchParams.get("token") ?? "";
   const secret = process.env.BETTER_AUTH_SECRET;

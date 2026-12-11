@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/react-router";
 import { shouldReport } from "./observability/failure";
-import { sentryDataCollection } from "./observability/sentryOptions";
+import { redactEmails, sentryDataCollection } from "./observability/sentryOptions";
 
 /**
  * Sentry in the browser: errors only, no tracing. Production and preview report, tagged by
@@ -14,6 +14,7 @@ Sentry.init({
   enabled: environment === "production" || environment === "preview",
   dataCollection: sentryDataCollection,
   tunnel: "/monitoring",
+  beforeSend: redactEmails,
 });
 
 /** Ties later reports to the signed-in account by its internal id only — never email or handle. */

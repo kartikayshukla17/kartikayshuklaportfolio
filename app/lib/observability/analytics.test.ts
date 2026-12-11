@@ -41,6 +41,12 @@ test("a page view keeps only utm params: tokens and other query strings never re
   });
 });
 
+test("a referrer never carries a query string: a same-site page's token or a search", () => {
+  assert.equal(pageview("/privacy", null, "https://s.dev/unsubscribe?token=abc.def", "https://s.dev").referrer, "https://s.dev/unsubscribe");
+  assert.equal(pageview("/", null, "https://www.google.com/search?q=kartikay#x", "https://s.dev").referrer, "https://www.google.com/search");
+  assert.equal(pageview("/", null, "https://t.co/xyz", "https://s.dev").referrer, "https://t.co/xyz");
+});
+
 test("opt-out writes and clears Umami's flag", () => {
   const store = new Map<string, string>();
   const storage = { setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) };
@@ -64,9 +70,10 @@ test("opt-out survives blocked storage", () => {
 });
 
 test("tracking is a no-op without Umami", async () => {
-  const { trackEvent, trackPageview } = await import("../umami.ts");
+  const { trackEvent, trackPageview, whenUmamiReady } = await import("../umami.ts");
   assert.doesNotThrow(() => trackEvent("share", { post: "a", network: "x" }));
   assert.doesNotThrow(() => trackPageview("/", ""));
+  assert.equal(await whenUmamiReady(), false);
 });
 
 test("routePattern groups posts under one route", () => {
