@@ -34,13 +34,16 @@ export function EmailSubscribersButton({ slug }: { slug: string }) {
       <button type="button" className="ilink-btn" onClick={send} disabled={sending} aria-busy={sending || undefined}>
         {sending ? "Sending…" : "Email subscribers about this post"}
       </button>
-      {result && (
-        <span className="comment-box__count">
-          {result.sentNow} sent just now · {result.totalSent} sent in total
-          {result.remaining > 0 ? ` · ${result.remaining} left for a later day` : ""}
-        </span>
-      )}
-      {error && <span className="comment-box__count comment-box__count--error">{error}</span>}
+      {/* Always rendered, so the result is read out when it arrives. */}
+      <span role="status">
+        {result && (
+          <span className="comment-box__count">
+            {result.sentNow} sent just now · {result.totalSent} sent in total
+            {result.remaining > 0 ? ` · ${result.remaining} left for a later day` : ""}
+          </span>
+        )}
+        {error && <span className="comment-box__count comment-box__count--error">{error}</span>}
+      </span>
     </p>
   );
 }

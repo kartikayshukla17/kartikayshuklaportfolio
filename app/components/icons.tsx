@@ -13,13 +13,14 @@ import {
   CopyIcon as PikaCopy,
   GithubIcon as PikaGithub,
   HeartIcon as PikaHeart,
-  HeartSolidIcon as PikaHeartSolid,
+  LinkSlantIcon,
   LinkedinIcon as PikaLinkedin,
   MoonIcon as PikaMoon,
   MultipleCrossCancelIcon,
   PhotoImagePlusIcon,
   RefreshIcon as PikaRefresh,
   SunIcon as PikaSun,
+  XComIcon,
 } from "@pikaicons/core-free";
 
 /**
@@ -55,6 +56,11 @@ export function CopyIcon() {
   return <PikaIcon icon={PikaCopy} size={18} strokeWidth={stroke(2, 18)} className="icon-copy" />;
 }
 
+/** Copy link in the share links. Classed icon-copy: it is what a copy button shows before it copies. */
+export function LinkIcon() {
+  return <PikaIcon icon={LinkSlantIcon} size={18} strokeWidth={stroke(2, 18)} className="icon-copy" />;
+}
+
 export function CopiedIcon() {
   return <PikaIcon icon={CopyCopiedIcon} size={18} strokeWidth={stroke(2, 18)} className="icon-copied" />;
 }
@@ -67,13 +73,16 @@ export function LinkedInIcon() {
   return <PikaIcon icon={PikaLinkedin} size={20} strokeWidth={stroke(2, 20)} />;
 }
 
+/** X (formerly Twitter), drawn to match the LinkedIn icon beside it in the share links. */
+export function XIcon() {
+  return <PikaIcon icon={XComIcon} size={20} strokeWidth={stroke(2, 20)} />;
+}
+
 /** The like button: outline at rest, solid once liked. */
-export function HeartIcon({ filled = false, size = 16 }: { filled?: boolean; size?: number }) {
-  return filled ? (
-    <PikaIcon icon={PikaHeartSolid} size={size} className="icon-heart" />
-  ) : (
-    <PikaIcon icon={PikaHeart} size={size} strokeWidth={stroke(2, size)} className="icon-heart" />
-  );
+/** The outline heart only: a liked heart fills its one path from CSS (.like in app.css), so the
+ * fill can transition instead of swapping to a second icon. */
+export function HeartIcon({ size = 16 }: { size?: number }) {
+  return <PikaIcon icon={PikaHeart} size={size} strokeWidth={stroke(2, size)} className="icon-heart" />;
 }
 
 /** Close (×) for dialogs. 1.5px, like the chevron. */

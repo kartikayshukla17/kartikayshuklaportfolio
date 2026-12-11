@@ -1,21 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
- * Each step changes one word, so every transition is a single flip. The way back to the
- * start changes both: each word rolls in its own slot, so it still reads as one move.
+ * Each step changes one word, so every transition is a single flip. The last role is where it
+ * lands: the rotation plays through once and stops there.
  */
 const ROLES: [string, string][] = [
   ["full-stack", "developer"],
   ["full-stack", "engineer"],
   ["frontend", "engineer"],
   ["applied AI", "engineer"],
+  ["design", "engineer"],
 ];
+const LAST = ROLES.length - 1;
 
 /** Read once by screen readers instead of the moving words. */
-const SPOKEN = "full-stack developer and engineer, frontend engineer, applied AI engineer";
+const SPOKEN = "full-stack developer and engineer, frontend engineer, applied AI engineer, design engineer";
 
 const HOLD = 2600; // ms each role stays put
-const EXIT = 480; // ms until the outgoing word is removed; covers its letters (≤ 9 × 12ms + 240ms) and the width ease (460ms)
+const EXIT = 1080; // ms until the outgoing word is removed; covers its letters (≤ 9 × 12ms + 840ms) and the width ease (1060ms)
 
 // before hydration there is no layout to measure; useLayoutEffect would warn on the server
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -80,26 +82,33 @@ export function RotatingRole() {
   const [index, setIndex] = useState(0);
   const paused = useRef(false);
   const rootRef = useRef<HTMLSpanElement>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // no rotation to watch: go straight to where it would land
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setIndex(LAST);
     const heading = rootRef.current?.closest("h1");
     const pause = () => (paused.current = true);
     const resume = () => (paused.current = false);
     heading?.addEventListener("pointerenter", pause);
     heading?.addEventListener("pointerleave", resume);
 
-    const timer = setInterval(() => {
+    timerRef.current = setInterval(() => {
       if (paused.current || document.hidden) return;
-      setIndex((i) => (i + 1) % ROLES.length);
+      setIndex((i) => Math.min(i + 1, LAST));
     }, HOLD);
 
     return () => {
-      clearInterval(timer);
+      clearInterval(timerRef.current);
       heading?.removeEventListener("pointerenter", pause);
       heading?.removeEventListener("pointerleave", resume);
     };
   }, []);
+
+  // landed: nothing left to rotate
+  useEffect(() => {
+    if (index === LAST) clearInterval(timerRef.current);
+  }, [index]);
 
   const [first, second] = ROLES[index];
   return (

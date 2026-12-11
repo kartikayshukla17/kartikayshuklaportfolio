@@ -16,7 +16,7 @@ export function Masthead({ home = true }: { home?: boolean }) {
   return (
     <header className="masthead">
       <div className="masthead__top">
-        <a className="avatar" href={home ? "#top" : "/"} aria-label={`${site.name}, back to top`}>
+        <a className="avatar" href={home ? "#top" : "/"} aria-label={home ? `${site.name}, back to top` : `${site.name}, home`}>
           <img src="/assets/kartikay-avatar.webp" width={96} height={96} alt="" />
         </a>
         <nav className="nav" aria-label="Sections">

@@ -170,7 +170,7 @@ export function AvatarPicker({
             <button
               ref={removeButtonRef}
               type="button"
-              className="btn btn--secondary"
+              className="btn btn--secondary btn--sm"
               onClick={removePhoto}
               disabled={photoBusy !== null}
               aria-busy={photoBusy === "removing" || undefined}
@@ -179,8 +179,8 @@ export function AvatarPicker({
             </button>
           ) : (
             <>
-              <button type="button" className="btn btn--secondary" onClick={shuffle}>
-                <RefreshIcon />
+              <button type="button" className="btn btn--secondary btn--sm" onClick={shuffle}>
+                <RefreshIcon size={14} />
                 Shuffle
               </button>
               {photo && (
@@ -188,12 +188,12 @@ export function AvatarPicker({
                   <button
                     ref={uploadButtonRef}
                     type="button"
-                    className="btn btn--secondary"
+                    className="btn btn--secondary btn--sm"
                     onClick={() => fileRef.current?.click()}
                     disabled={photoBusy !== null}
                     aria-busy={photoBusy === "uploading" || undefined}
                   >
-                    <PhotoUploadIcon />
+                    <PhotoUploadIcon size={14} />
                     {photoBusy === "uploading" ? "Uploading…" : "Upload a photo"}
                   </button>
                   <input ref={fileRef} type="file" accept="image/*" hidden onChange={uploadPhoto} />
@@ -209,22 +209,25 @@ export function AvatarPicker({
               return (
                 <li key={feature} className="avatar-picker__row">
                   <span className="avatar-picker__name">{label}</span>
-                  <button
-                    type="button"
-                    className="btn btn--secondary avatar-picker__step"
-                    aria-label={`Previous ${name}`}
-                    onClick={() => step(feature, label, -1)}
-                  >
-                    <ChevronLeftIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--secondary avatar-picker__step"
-                    aria-label={`Next ${name}`}
-                    onClick={() => step(feature, label, 1)}
-                  >
-                    <ChevronRightIcon />
-                  </button>
+                  {/* one stepper per feature: previous and next joined, so each row is one control */}
+                  <span className="avatar-picker__stepper">
+                    <button
+                      type="button"
+                      className="avatar-picker__step"
+                      aria-label={`Previous ${name}`}
+                      onClick={() => step(feature, label, -1)}
+                    >
+                      <ChevronLeftIcon size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="avatar-picker__step"
+                      aria-label={`Next ${name}`}
+                      onClick={() => step(feature, label, 1)}
+                    >
+                      <ChevronRightIcon size={14} />
+                    </button>
+                  </span>
                 </li>
               );
             })}

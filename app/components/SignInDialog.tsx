@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Step } from "~/lib/signInFlow";
 import { CloseIcon } from "./icons";
-import { SignInFlow } from "./SignInFlow";
+import { SignInFlow, type CommentDraft } from "./SignInFlow";
 
 /**
  * The sign-in window the comment box opens on Post. A native <dialog> driven by `open`:
@@ -11,19 +11,23 @@ import { SignInFlow } from "./SignInFlow";
  * The flow mounts on open and gets a new key each time, so every opening starts fresh at
  * nextStep(session) (or `startAt`): closing at the profile step and pressing Post again lands back
  * on the profile. It stays mounted for the 150ms close fade, so the card doesn't empty out as it
- * goes. Nothing typed in the comment box lives here, so closing never loses the draft.
+ * goes. The comment itself stays in the comment box's state (edited here through `comment`), so
+ * closing never loses the draft.
  */
 export function SignInDialog({
   open,
   onClose,
   onSignedIn,
   startAt,
+  comment,
   returnFocusRef,
 }: {
   open: boolean;
   onClose(): void;
   onSignedIn(): void | Promise<void>;
   startAt?: Step;
+  /** The comment being posted, editable again at the profile step. */
+  comment?: CommentDraft;
   returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -91,7 +95,7 @@ export function SignInDialog({
       </div>
       <div className="signin__sizer" style={height.style}>
         <div className="signin__measure" ref={height.ref}>
-          {(open || closing) && <SignInFlow key={openings} mode="dialog" onDone={onSignedIn} startAt={startAt} />}
+          {(open || closing) && <SignInFlow key={openings} mode="dialog" onDone={onSignedIn} startAt={startAt} comment={comment} />}
         </div>
       </div>
     </dialog>

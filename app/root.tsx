@@ -44,6 +44,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
+        {/* First stop on every page: past the masthead to <main id="top">. */}
+        <a className="skip-link" href="#top">
+          Skip to content
+        </a>
         {children}
         {import.meta.env.DEV && <DevAgentation />}
         <ScrollRestoration />

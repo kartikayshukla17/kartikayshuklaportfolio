@@ -35,10 +35,10 @@ export function AuthorCard({ author, projects }: { author: Author; projects: Pos
   const workLinks = (
     <>
       <a className="ilink" href="/#work">
-        See my work →
+        See my work <span aria-hidden="true">→</span>
       </a>
       <a className="ilink" href="/#contact">
-        Get in touch →
+        Get in touch <span aria-hidden="true">→</span>
       </a>
     </>
   );
@@ -55,8 +55,8 @@ export function AuthorCard({ author, projects }: { author: Author; projects: Pos
         </span>
       )}
       <div className="post__author-text">
-        <p>
-          {author.name} {author.bio}
+        <p className="post__author-bio">
+          <span className="post__author-name">{author.name}</span> {author.bio}
         </p>
         {isHost ? (
           <p className="post__author-links">{workLinks}</p>
@@ -72,8 +72,8 @@ export function AuthorCard({ author, projects }: { author: Author; projects: Pos
               </p>
             )}
             <p className="post__home-line">
-              Published on {site.name}’s site · <a className="ilink" href="/#work">See my work →</a> ·{" "}
-              <a className="ilink" href="/#contact">Get in touch →</a>
+              Published on {site.name}’s site · <a className="ilink" href="/#work">See my work <span aria-hidden="true">→</span></a> ·{" "}
+              <a className="ilink" href="/#contact">Get in touch <span aria-hidden="true">→</span></a>
             </p>
           </>
         )}

@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { navItems } from "~/data/site";
 import { useActiveSection } from "~/hooks/useActiveSection";
+import { useCurrentHeading } from "~/hooks/useCurrentHeading";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const sectionIds = navItems.map((n) => n.id);
+const noSections: string[] = []; // one array, so the observer isn't rebuilt every render
 
 /**
  * A pill at the bottom of the screen: a ring that fills as the page scrolls, and the
@@ -16,15 +18,41 @@ const sectionIds = navItems.map((n) => n.id);
  * On phones it shows only while the page is moving (data-scrolling, cleared after IDLE), so it
  * never sits on the text being read, and it hides while a form field has focus (app.css).
  *
- * `label` overrides the home page's section-tracking label for pages with no nav sections to
- * track (e.g. a blog post) — a fixed label that's always visible rather than one gated on the
- * active section being non-empty.
+ * A page with no nav sections (a blog post) passes `headings` instead: a selector for the
+ * headings that mark its sections, so the pill names the one being read, and `intro` for the
+ * stretch above the first. Long headings are cut short with an ellipsis (app.css); the full text
+ * is the heading on the page, which is also what assistive tech navigates by.
  */
 const IDLE = 1100; // ms of stillness before the phone pill fades
+// ms a section must stay current before the pill names it: scrolling quickly past three headings
+// shows one change, not three names flickering by
+const DWELL = 160;
 
-export function ScrollProgress({ label: fixedLabel }: { label?: string } = {}) {
-  const active = useActiveSection(sectionIds);
-  const label = fixedLabel ?? navItems.find((n) => n.id === active)?.label ?? "";
+/** `value` once it has held still for `ms`; until then, the last value that did. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    if (Object.is(value, settled)) return;
+    const t = window.setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, settled, ms]);
+  return settled;
+}
+
+export function ScrollProgress({ headings, intro = "" }: { headings?: string; intro?: string } = {}) {
+  const active = useActiveSection(headings ? noSections : sectionIds);
+  const heading = useCurrentHeading(headings, intro);
+  const label = useSettled(heading ?? navItems.find((n) => n.id === active)?.label ?? "", DWELL);
+  // The name being replaced, kept on screen while it leaves; cleared when its exit ends.
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const [prevLabel, setPrevLabel] = useState(label);
+  // Set once per name, not cleared with `leaving`: changing a running animation's delay would jump it.
+  const [replacing, setReplacing] = useState(false);
+  if (prevLabel !== label) {
+    setPrevLabel(label);
+    setLeaving(prevLabel || null);
+    setReplacing(!!prevLabel);
+  }
   const ring = useRef<SVGCircleElement>(null);
   const slot = useRef<HTMLSpanElement>(null);
   const lastLabel = useRef("");
@@ -34,6 +62,7 @@ export function ScrollProgress({ label: fixedLabel }: { label?: string } = {}) {
   useEffect(() => {
     let frame = 0;
     let idle = 0;
+    let lastY = window.scrollY;
     const paint = () => {
       frame = 0;
       const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -45,6 +74,10 @@ export function ScrollProgress({ label: fixedLabel }: { label?: string } = {}) {
       const el = pill.current;
       if (!el) return;
       el.dataset.scrolling = "";
+      // which way the names roll: up the pill when reading on, down it when going back
+      const y = window.scrollY;
+      if (y !== lastY) el.dataset.dir = y < lastY ? "up" : "down";
+      lastY = y;
       clearTimeout(idle);
       idle = window.setTimeout(() => delete el.dataset.scrolling, IDLE);
     };
@@ -93,10 +126,19 @@ export function ScrollProgress({ label: fixedLabel }: { label?: string } = {}) {
         />
       </svg>
       <span className="progress__slot" ref={slot}>
-        {/* keyed so each new section name enters fresh */}
-        <span className="progress__label" key={label}>
+        {/* keyed so each new section name enters fresh; first, because the width is measured from it */}
+        <span className="progress__label" key={label} data-replacing={replacing ? "" : undefined}>
           {label || " "}
         </span>
+        {leaving && (
+          <span
+            className="progress__label progress__label--out"
+            key={`out:${leaving}`}
+            onAnimationEnd={() => setLeaving(null)}
+          >
+            {leaving}
+          </span>
+        )}
       </span>
     </div>
   );

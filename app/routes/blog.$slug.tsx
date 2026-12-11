@@ -7,6 +7,7 @@ import { Footer } from "~/components/Footer";
 import { LikeButton } from "~/components/LikeButton";
 import { Masthead } from "~/components/Masthead";
 import { ScrollProgress } from "~/components/ScrollProgress";
+import { ShareLinks } from "~/components/ShareLinks";
 import { SITE_URL } from "~/data/site";
 import { postsBySlug } from "~/lib/postRegistry";
 
@@ -46,10 +47,13 @@ export default function BlogPost({ params }: Route.ComponentProps) {
       <main id="top">
         <article className="post">
           <a className="post__back" href="/blog">
-            ← All posts
+            <span aria-hidden="true">←</span> All posts
           </a>
           <h1 className="post__title">{post.title}</h1>
-          <AuthorByline author={post.author} date={post.date} readingMinutes={post.readingMinutes} />
+          <div className="post__byline-row">
+            <AuthorByline author={post.author} date={post.date} readingMinutes={post.readingMinutes} />
+            <ShareLinks url={`${SITE_URL}/blog/${post.slug}`} title={post.title} />
+          </div>
           <div className="prose post__body">
             <Component />
           </div>
@@ -65,7 +69,7 @@ export default function BlogPost({ params }: Route.ComponentProps) {
         </article>
       </main>
       <Footer />
-      <ScrollProgress label="Reading" />
+      <ScrollProgress headings=".post__body h2, #comments-h" intro="Intro" />
     </div>
   );
 }

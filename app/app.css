@@ -22,6 +22,7 @@
   --focus: #18191b;
   --error: #d1242f;
   --accent: #eb5d31;         /* the reference orange: marks, caret, underline of filled fields */
+  --like: #f40051;           /* a liked heart and the dots it throws */
   --accent-soft: rgba(235, 93, 49, 0.14);
   --cta-bg: #cc4a21;         /* the orange a step deeper, so white labels pass 4.5:1 */
   --cta-bg-hover: #b8401b;
@@ -209,6 +210,10 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 }
 .skip-link:focus { top: 16px; }
 
+/* Focus moved here by code (a heading, or a message that replaced the button just used) only so
+   reading continues from it. Not a control, so it draws no ring. */
+[tabindex="-1"]:focus { outline: none; }
+
 /* ---------- The sheet: one white page on the grey canvas ---------- */
 .page {
   width: calc(100% - 16px);
@@ -344,7 +349,6 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .h1-mask { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; }
 .h1-line { display: block; }
 .intro h1 .h1-role { color: var(--muted); white-space: nowrap; }
-
 /* Rotating role: one word flips at a time. Each slot is a window the height of the line:
    the old word rolls up and out of it, the new one rolls up from below, letter by letter,
    so the two never share the same space. The window's width eases between the words. */
@@ -354,7 +358,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   white-space: nowrap;
   /* clip to the line box (it already holds ascenders and descenders); a hair of room for side bearings */
   clip-path: inset(0 -0.04em);
-  transition: width 460ms var(--ease-out);
+  transition: width 1060ms var(--ease-out);
 }
 .role__word { display: inline-block; }
 .role__word--out { position: absolute; left: 0; top: 0; }
@@ -365,11 +369,11 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 @media (prefers-reduced-motion: no-preference) {
   .role__word--in .role__char {
-    animation: role-in 560ms var(--ease-out) both;
+    animation: role-in 1160ms var(--ease-out) both;
     animation-delay: calc(var(--i) * 22ms);
   }
   .role__word--out .role__char {
-    animation: role-out 240ms var(--ease-out) both;
+    animation: role-out 840ms var(--ease-out) both;
     animation-delay: calc(var(--i) * 12ms);
   }
 }
@@ -651,6 +655,11 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .byline__photo { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .byline__name { font-size: 0.9375rem; font-weight: 500; line-height: 1.4; color: var(--ink); }
 .byline .post__meta { margin-top: 0; }
+/* byline on the left, share links on the right edge of the column, centred on the two-line byline */
+.post__byline-row { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.post__byline-row .byline { margin-top: 0; min-width: 0; }
+/* -8px: the 20px glyph sits 8px inside its 36px box; this puts the glyph, not the box, on the edge */
+.share { flex: none; display: flex; gap: 4px; margin-inline-end: -8px; }
 
 .post__body { margin-top: 40px; }
 /* Plain markdown links ([text](url)) have no class to hang styling on, so the body gives every
@@ -688,8 +697,44 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 /* a .btn--secondary: the press, hover and busy cursor come from there */
 .like { margin-top: 32px; font-variant-numeric: tabular-nums; }
-.like .icon-heart { flex: none; color: var(--muted); transition: color var(--m-out) var(--ease); }
-.like[aria-pressed="true"] .icon-heart { color: var(--accent); }
+/* one tabular digit wide while the count loads, so a 0–9 count arrives without the button growing */
+.like__count { min-width: 1ch; }
+@media (prefers-reduced-motion: no-preference) {
+  .like__count:not(:empty) { animation: auth-fade 150ms var(--ease-out) both; }
+}
+/* Liking: the heart's one path fills (150ms), the heart squashes to 0.82 and springs back past
+   full size (350ms), and eight dots fly out from its centre and fade (about 600ms each, vectors set
+   per like in LikeButton.tsx). The spring sits on the HTML wrapper, never the <svg>: Chromium
+   rasterises a transformed inline SVG at 1x, which blurs it on hi-DPI screens. Unliking only
+   empties the heart. Under reduced motion the fill still changes; nothing moves. */
+.like__icon { position: relative; display: inline-flex; flex: none; }
+.like .icon-heart { color: var(--muted); transition: color 150ms var(--ease-enter); }
+.like .icon-heart path { fill: transparent; transition: fill 150ms var(--ease-enter); }
+.like[aria-pressed="true"] .icon-heart { color: var(--like); }
+.like[aria-pressed="true"] .icon-heart path { fill: currentColor; }
+.like__particles { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; color: var(--like); }
+.like__particles span {
+  position: absolute;
+  left: calc(2.5px * var(--psize, 1) / -2);
+  top: calc(2.5px * var(--psize, 1) / -2);
+  width: calc(2.5px * var(--psize, 1));
+  height: calc(2.5px * var(--psize, 1));
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+}
+@keyframes like-pop { 0% { transform: scale(1); } 30% { transform: scale(0.82); } 100% { transform: scale(1); } }
+@keyframes like-burst {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  20% { opacity: 1; transform: translate(calc(var(--px) * 0.25), calc(var(--py) * 0.25)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--px), var(--py)) scale(var(--p-end-scale, 0.6)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .like[data-bursting] .like__icon { animation: like-pop 350ms cubic-bezier(0.34, 1.96, 0.64, 1); }
+  .like[data-bursting] .like__particles span {
+    animation: like-burst var(--pdur, 600ms) ease-out var(--pdelay, 0ms) forwards;
+  }
+}
 
 .post__author {
   display: flex;
@@ -697,7 +742,13 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   align-items: flex-start;
 }
 .post__author-text { color: var(--ink-2); font-size: 0.9375rem; line-height: 1.6; }
-.post__author-links { margin-top: 8px; display: flex; gap: 16px; }
+/* The name opens the bio in the byline's weight and ink, so the card says who before what; the bio
+   stays body grey, capped near 70 characters a line. It is a line or two, a description rather
+   than a paragraph, so balance splits it into even lines instead of leaving a stub. */
+.post__author-bio { max-width: 36em; text-wrap: balance; }
+.post__author-name { font-weight: 500; color: var(--ink); }
+/* UI under the sentence, one step down at 14px like the lines below it, so the links don't outweigh it */
+.post__author-links { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.875rem; }
 .post__home-line { margin-top: 8px; font-size: 0.875rem; color: var(--muted); }
 .post__author-projects { margin-top: 8px; font-size: 0.875rem; color: var(--muted); }
 
@@ -706,7 +757,11 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .auth__field { margin-bottom: 16px; }
 .auth__grid { display: grid; gap: 16px; margin-bottom: 20px; }
 .auth__grid .auth__field { margin-bottom: 0; }
-.auth__handle { margin-bottom: 16px; }
+/* how the reader will appear, drawn as the post .byline; a long handle wraps instead of overflowing */
+.auth__preview { margin-bottom: 16px; }
+.auth__preview > div { min-width: 0; overflow-wrap: anywhere; }
+/* the comment being posted, after the checkboxes (12px below them + 8px = the 20px section gap) */
+.auth__comment { margin-top: 8px; }
 
 /* ---------- Reader avatars (Avatar.tsx, AvatarPicker.tsx) ---------- */
 /* Round like the site's own .avatar; --surface behind the pixel art so it sits right in both themes */
@@ -724,7 +779,6 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .user-avatar--32 { width: 32px; height: 32px; }
 .user-avatar--96 { width: 96px; height: 96px; }
 
-/* 8px between the 32px steps: room for both 4px touch rings (see pointer: coarse) */
 .avatar-picker { margin-bottom: 20px; }
 .avatar-picker__body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; }
 @keyframes avatar-swap-in { from { opacity: 0; transform: scale(0.25); filter: blur(4px); } }
@@ -732,11 +786,52 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   /* only after a change; the first mount stays still */
   .avatar-swap[data-swapped] { animation: avatar-swap-in 300ms var(--ease-swap) both; }
 }
-.avatar-picker__preview { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.avatar-picker__rows { flex: 1 1 200px; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.avatar-picker__row { display: flex; align-items: center; gap: 8px; }
-.avatar-picker__name { flex: 1; font-size: 0.875rem; color: var(--ink-2); }
-.avatar-picker__step { width: 32px; min-height: 32px; padding: 0; }
+/* the face over its small buttons, all on one left edge: the buttons tweak the avatar, so they sit
+   a size below the form's own Save */
+.avatar-picker__preview { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.avatar-picker__preview > .avatar-swap { margin-bottom: 4px; }
+/* sized to its content, not stretched: the arrows sit beside their label instead of across the form.
+   7.5em fits "Clothing colour", so every row's arrows line up */
+.avatar-picker__rows { flex: none; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.avatar-picker__row { display: flex; align-items: center; gap: 12px; }
+.avatar-picker__name { flex: 1; min-width: 7.5em; font-size: 0.875rem; color: var(--ink-2); }
+/* Previous and next as one segmented control per row: the raised secondary surface drawn once,
+   split by a hairline, 28px tall so five rows sit as a list beside the 96px face, not a wall of tiles */
+.avatar-picker__stepper {
+  flex: none;
+  display: inline-flex;
+  border-radius: 8px;
+  background-color: var(--bg);
+  background-image: var(--raise-sheen);
+  box-shadow: var(--raise-shadow);
+}
+.avatar-picker__step {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--m-out) var(--ease), background-color var(--m-out) var(--ease);
+}
+.avatar-picker__step:first-child { border-start-start-radius: 8px; border-end-start-radius: 8px; }
+.avatar-picker__step:last-child {
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+  border-inline-start: 1px solid var(--line);
+}
+@media (hover: hover) {
+  .avatar-picker__step:hover { color: var(--ink); background-color: var(--surface); }
+}
+.avatar-picker__step:active { color: var(--ink); background-color: var(--surface); transition-duration: var(--m-press); }
+.avatar-picker__step svg { transition: transform var(--m-out) var(--ease); }
+.avatar-picker__step:active svg { transform: scale(0.88); transition-duration: var(--m-press); }
+/* fingers: the 24px-wide minimum and then some, still one control per row */
+@media (pointer: coarse) { .avatar-picker__step { width: 36px; height: 32px; } }
 
 /* The sign-in window. Native <dialog>: showModal() centres it in the top layer. */
 .signin {
@@ -787,7 +882,16 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 }
 .signin__measure { padding: 4px; }
 .signin .auth { max-width: none; }
-.signin__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.signin__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  transition: margin-bottom 300ms var(--ease-swap); /* in step with the sizer's height */
+}
+/* a step that opens with a lead line keeps it tight under the title, so the two read as one heading */
+.signin:has(.auth__lead) .signin__head { margin-bottom: 6px; }
 .signin__title { font-size: 1.125rem; font-weight: 500; line-height: 1.4; color: var(--ink); text-wrap: balance; }
 .signin__close {
   flex: none;
@@ -811,11 +915,12 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 /* ---------- Form fields: one style for every text input, select and textarea ---------- */
 .auth__field label,
+.input__label,
 .avatar-picker__label,
 .letter__details label {
   display: block;
-  margin-bottom: 8px;
-  font-size: 0.875rem;
+  margin-bottom: 6px;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.4;
   color: var(--ink-2);
@@ -823,43 +928,111 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .field {
   display: block;
   width: 100%;
-  padding: 12px 14px;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
+  border-radius: var(--r-btn);
   background: var(--card);
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-family: inherit;
   line-height: 1.5;
   color: var(--ink);
   outline: none;
   transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
 }
+/* 40px tall at 15px (22.5px line + 16px padding + 2px border), so a field sits with the 36px buttons
+   instead of towering over them. Touch screens get 16px, or iOS Safari zooms the page on focus. */
+@media (pointer: coarse) { .field { font-size: 1rem; } }
 .field::placeholder { color: var(--muted); opacity: 1; }
 .field:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* Forced colours drop the shadow and repaint the border in one colour, so focus would vanish.
+   A transparent outline is invisible here and drawn in the system colour there. */
+.field:focus { outline: 2px solid transparent; outline-offset: 1px; }
 .field[aria-invalid="true"] { border-color: var(--error); }
+.field:disabled { background: var(--surface); color: var(--muted); cursor: not-allowed; }
+
+/* ---------- Input (Input.tsx): a .field with a label, hint, error and optional icon or action ---------- */
+.input__control { position: relative; }
+/* sm: 32px at 14px (21px line + 8px padding + 2px border), for dense rows. Touch keeps 16px, as .field
+   does, so iOS doesn't zoom on focus. */
+.input[data-size="sm"] .field { padding-block: 4px; padding-inline: 10px; font-size: 0.875rem; }
+@media (pointer: coarse) { .input[data-size="sm"] .field { font-size: 1rem; } }
+/* room for the icon: its 12px inset + 16px icon + 8px to the text */
+.input__control[data-leading] .field { padding-inline-start: 36px; }
+.input__control[data-trailing] .field { padding-inline-end: 40px; }
+.input[data-size="sm"] .input__control[data-trailing] .field { padding-inline-end: 32px; }
+.input__leading {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  color: var(--muted);
+  pointer-events: none; /* a click on the icon lands in the field */
+}
+/* the icon darkens with the border, so the whole field reads as active */
+.input__control:focus-within .input__leading { color: var(--ink); }
+.input__trailing {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+}
+/* 32px inside the 40px field (24px in sm), 4px clear of its edge; the radius steps in with it */
+.input__action {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--r-btn) - 4px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--m-out) var(--ease), background-color var(--m-out) var(--ease), transform var(--m-out) var(--ease);
+}
+.input[data-size="sm"] .input__action { width: 24px; height: 24px; }
+/* mixed from the field's own fill: in dark mode --surface and --card are the same colour */
+@media (hover: hover) { .input__action:hover { color: var(--ink); background-color: color-mix(in oklab, var(--card), var(--ink) 7%); } }
+.input__action:active { transform: scale(0.96); transition-duration: var(--m-press); }
+.input__action:focus-visible { outline-offset: 0; border-radius: calc(var(--r-btn) - 4px); }
+.input__action:disabled { color: var(--faint); cursor: not-allowed; background-color: transparent; }
+/* errors are text, not just a red border, so they read without colour */
+.input__error { margin-top: 8px; font-size: 0.875rem; line-height: 1.5; color: var(--error); overflow-wrap: anywhere; }
 /* SelectField: the browser's own select adds inner padding and ignores line-height, so it sat
    ~4px further in and ~4px shorter than the inputs beside it. Drawn as a plain .field instead,
    with room on the right for the chevron. */
 .select { position: relative; display: block; }
-select.field { appearance: none; padding-inline-end: 40px; cursor: pointer; }
+select.field { appearance: none; padding-inline-end: 36px; cursor: pointer; }
 /* the empty "Choose one" prompt reads as a placeholder, not an answer */
 select.field:has(option[value=""]:checked) { color: var(--muted); }
 select.field option { color: var(--ink); }
 .select__chevron {
   position: absolute;
-  inset-inline-end: 14px;
+  inset-inline-end: 12px;
   top: 50%;
   translate: 0 -50%;
   color: var(--muted);
   pointer-events: none;
 }
-/* three lines to start, growing with what is typed up to ten (26px = padding + border) */
+/* three lines to start, growing with what is typed up to ten (18px = padding + border) */
 textarea.field {
   field-sizing: content;
-  min-height: calc(3lh + 26px);
-  max-height: calc(10lh + 26px);
+  min-height: calc(3lh + 18px);
+  max-height: calc(10lh + 18px);
   line-height: 1.6;
   resize: vertical;
+}
+/* The comment carried into the sign-up profile step is already written: one line to start, the
+   40.5px of the inputs above it (1.5 line-height + 18px), growing to six lines and then scrolling. */
+.auth__comment textarea.field {
+  min-height: calc(1lh + 18px);
+  max-height: calc(6lh + 18px);
+  line-height: 1.5;
+  resize: none;
 }
 
 .auth__check {
@@ -869,32 +1042,120 @@ textarea.field {
   margin-bottom: 12px;
   font-size: 0.9375rem;
   color: var(--ink-2);
+  /* at phone width "Email me when there's a new post" wraps; keep "post" off its own line */
+  text-wrap: pretty;
   cursor: pointer;
 }
 .auth__check input { margin: 0; accent-color: var(--accent); }
 
 .auth__line { color: var(--ink-2); }
+/* what a step asks for, under the title: a step below it, a step above the 13px field labels */
+.auth__lead { margin-bottom: 20px; font-size: 0.9375rem; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; overflow-wrap: anywhere; }
+.auth__lead bdi { color: var(--ink); font-weight: 500; }
 /* helper text under a field: a step below the input's own 16px, tight to the field it explains */
-.auth__hint { margin-top: 8px; font-size: 0.875rem; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
-.auth__hint bdi { color: var(--ink); font-weight: 500; }
+.auth__hint,
+.input__hint { margin-top: 8px; font-size: 0.875rem; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.auth__hint bdi,
+.input__hint bdi { color: var(--ink); font-weight: 500; }
 /* link buttons in a form match the 14px primary button beside them, not the 17px body */
-.auth .ilink-btn { font-size: 0.875rem; }
-.auth__otp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
-.auth__otp-row .ilink-btn { font-variant-numeric: tabular-nums; }
-/* Six digits plus their tracking, plus the padding and border. letter-spacing also trails the last
-   digit, so text-indent adds the same on the left to keep the code centred. line-height 1.2 keeps
-   the box the height of the other fields. */
-.auth__otp {
-  width: calc(6ch + 6 * 0.3em + 0.3em + 30px);
-  max-width: 100%;
-  font-family: var(--mono);
-  font-size: 1.25rem;
-  line-height: 1.2;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.auth .ilink-btn { font-size: 0.875rem; -webkit-tap-highlight-color: transparent; }
+/* ~20px of text is too small a target for a thumb (Resend, Use a different email, Sign out). An
+   invisible hitbox takes it to 44px without moving the layout; the rows around them leave room for it. */
+@media (pointer: coarse) {
+  .auth .ilink-btn { position: relative; }
+  .auth .ilink-btn::before { content: ""; position: absolute; inset: -12px -8px; }
+  .auth__otp-meta { margin-top: 14px; } /* keeps Resend's hitbox off the bottom of the code slots */
 }
+/* "Didn't get it?" and Resend share a line under the slots: what to do if the email didn't come */
+.auth__otp-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin-top: 12px; }
+.auth__otp-meta .auth__hint { margin-top: 0; }
+.auth__otp-meta .ilink-btn { font-variant-numeric: tabular-nums; }
+
+/* ---------- One-time code: six slots painted under one invisible input (OtpInput) ---------- */
+.otp { position: relative; width: fit-content; max-width: 100%; }
+.otp__slots { display: flex; align-items: center; gap: 8px; }
+.otp__slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* a width, not a flex-basis: the fit-content wrapper sizes from it, and narrow screens still shrink it */
+  flex: 0 1 auto;
+  width: 44px;
+  min-width: 0;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--card);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ink);
+  transition-property: border-color, box-shadow, background-color;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease);
+}
+/* a filled slot firms up its edge, so how far along you are reads at a glance */
+.otp__slot[data-filled] { border-color: color-mix(in oklab, var(--line-strong), var(--ink) 30%); }
+/* where the next digit goes: the same focus treatment as every other field */
+.otp__slot[data-active] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: 2px solid transparent; /* forced colours drop the shadow; this is drawn there instead */
+  outline-offset: 1px;
+}
+.otp[data-invalid] .otp__slot { border-color: var(--error); }
+.otp[data-invalid] .otp__slot[data-active] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 16%, transparent); }
+.otp__sep { flex: none; width: 10px; height: 2px; margin-inline: 4px; border-radius: 1px; background: var(--line-strong); }
+.otp__caret { width: 2px; height: 20px; border-radius: 1px; background: var(--accent); }
+
+/* The real input: on top for every click, tap and long-press-to-paste, but never seen. 16px so iOS
+   doesn't zoom the page on focus. */
+.otp__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  color: transparent;
+  caret-color: transparent;
+  opacity: 0;
+  cursor: text;
+  /* the slots draw their own active state; the grey iOS flash over the whole row would double it.
+     manipulation: two quick taps on the slots never zoom the page. */
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.otp__input:read-only { cursor: progress; }
+/* while the code is being checked */
+.otp__slots { transition: opacity 140ms var(--ease); }
+.otp:has(.otp__input:read-only) .otp__slots { opacity: 0.6; }
+
+@keyframes otp-char-in { from { opacity: 0; } }
+@keyframes otp-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  /* a keystroke: opacity only, and fast, so typing never waits on the paint */
+  .otp__char { animation: otp-char-in 120ms var(--ease-out) both; }
+  .otp__caret { animation: otp-blink 1.1s step-end infinite; }
+}
+@media (pointer: coarse) { .otp__slot { height: 52px; } }
+
+/* variant="underline": a line under each slot instead of a box. The slot where the next digit goes
+   thickens its line to 3px of ink, so focus doesn't rest on the caret alone. */
+.otp[data-variant="underline"] .otp__slots { gap: 10px; }
+.otp[data-variant="underline"] .otp__slot {
+  width: 40px;
+  height: 48px;
+  border-width: 0 0 2px;
+  border-radius: 0;
+  background: transparent;
+}
+.otp[data-variant="underline"] .otp__slot[data-active] { box-shadow: inset 0 -1px 0 var(--ink); }
+.otp[data-variant="underline"][data-invalid] .otp__slot[data-active] { box-shadow: inset 0 -1px 0 var(--error); }
 
 .auth__error:empty { display: none; }
 .auth__error { margin-top: 16px; font-size: 0.875rem; line-height: 1.5; color: var(--error); }
@@ -907,10 +1168,110 @@ textarea.field {
   .auth[data-stepped] { animation: auth-step-in 200ms var(--ease-out) both; }
 }
 .auth__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 20px; }
-.auth__privacy { margin-top: 16px; font-size: 0.8125rem; color: var(--muted); }
+.auth__privacy { margin-top: 24px; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+/* a footnote link: muted at rest like the line it sits in; the underline still draws to full on hover */
+.auth__privacy .ilink { font-weight: 400; color: inherit; }
+@media (hover: hover) { .auth__privacy .ilink:hover { color: var(--ink); } }
 .auth__status { margin-top: 32px; color: var(--ink-2); }
 
+/* ---------- Thinking line: a loading state that shimmers and swaps (ThinkingLine.tsx) ----------
+   The line sits in --muted while a highlight sweeps its glyphs every 2s (an ::before copy of the
+   text, clipped to the letters). When the wait runs on, the old line rises out 8px with a 2px blur
+   over 150ms and the next rises in from 8px below, 50ms behind it. The hidden sizers stack every
+   state in one cell, so the box is as wide as the longest and lines never shove each other.
+   Reduced motion: no sweep and no travel; the line just changes. */
+.think { position: relative; display: inline-block; vertical-align: top; }
+.think__sizers { display: inline-grid; visibility: hidden; white-space: nowrap; }
+.think__sizers > span { grid-area: 1 / 1; }
+.think__text { position: absolute; top: 0; left: 0; right: 0; color: var(--muted); white-space: nowrap; }
+.think__text::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, transparent 0%, transparent 40%, var(--ink) 50%, transparent 60%, transparent 100%);
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+@keyframes think-shimmer { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+@keyframes think-in { from { opacity: 0; transform: translateY(8px); filter: blur(2px); } }
+@keyframes think-out { to { opacity: 0; transform: translateY(-8px); filter: blur(2px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .think__text::before { animation: think-shimmer 2000ms linear infinite; }
+  .think__text[data-entering] { animation: think-in 150ms ease-in-out 50ms both; }
+  .think__text--out { animation: think-out 150ms ease-in-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* no exit runs, so the old line would never be cleared: it simply isn't drawn */
+  .think__text::before, .think__text--out { display: none; }
+}
+
 /* ---------- Comments (Comments.tsx) ---------- */
+
+/* Loading: placeholder comments in the pixel sweep of img-fx's sweep-gradient. Each block is cut into
+   3px cells with 1px gaps (the mask). One soft band sweeps left to right over every block at once:
+   it is painted in the viewport's coordinates (background-attachment: fixed), so it reads as one
+   light passing over the whole thread rather than a band per bar. A scatter of brighter cells hops
+   across the grid in steps, the flicker. Greys are mixed from the ink, so dark mode follows. Reduced
+   motion: the global reset stops both, leaving a still grid. */
+.sk {
+  --sk-base: color-mix(in oklab, var(--ink) 7%, var(--bg));
+  --sk-band: color-mix(in oklab, var(--ink) 17%, var(--bg));
+  --sk-spark: color-mix(in oklab, var(--ink) 24%, var(--bg));
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background-color: var(--sk-base);
+  background-image: linear-gradient(100deg, transparent 30%, var(--sk-band) 50%, transparent 70%);
+  background-size: 60vw 100vh;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-position: -60vw 0;
+  -webkit-mask-image:
+    repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px),
+    repeating-linear-gradient(180deg, #000 0 3px, transparent 3px 4px);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px),
+    repeating-linear-gradient(180deg, #000 0 3px, transparent 3px 4px);
+  mask-composite: intersect;
+}
+/* lit cells: one cell-sized dot per tile, three tile sizes so the scatter never lines up */
+.sk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image:
+    radial-gradient(circle at 1.5px 1.5px, var(--sk-spark) 2.2px, transparent 2.3px),
+    radial-gradient(circle at 1.5px 1.5px, var(--sk-spark) 2.2px, transparent 2.3px),
+    radial-gradient(circle at 1.5px 1.5px, var(--sk-spark) 2.2px, transparent 2.3px);
+  background-size: 20px 12px, 28px 20px, 36px 16px;
+  opacity: 0.6;
+}
+/* the rows match a comment: a 28px avatar, then the 28px meta line and 1.6em text lines, each bar
+   centred in the line it stands for (a flex column, so their margins don't collapse) */
+.sk--avatar { width: 28px; height: 28px; border-radius: 50%; }
+.sk-body { display: flex; flex-direction: column; align-items: flex-start; }
+.sk--meta { margin-block: 9px; }
+.sk--line { margin-block: calc((1.6em - 10px) / 2); }
+.sk--meta + .sk--line { margin-top: calc((1.6em - 10px) / 2 + 2px); }
+@keyframes sk-sweep { to { background-position: 100vw 0; } }
+@keyframes sk-flicker {
+  0% { background-position: 0 0, 8px 4px, 16px 8px; opacity: 0.6; }
+  25% { background-position: 8px 4px, 20px 0, 4px 12px; opacity: 0.35; }
+  50% { background-position: 4px 8px, 0 12px, 24px 4px; opacity: 0.7; }
+  75% { background-position: 12px 0, 12px 8px, 8px 0; opacity: 0.45; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sk { animation: sk-sweep 2s linear infinite; }
+  .sk::after { animation: sk-flicker 1.2s steps(1, end) infinite; }
+}
 .comments { margin: 0; padding: 0; list-style: none; }
 .comments__status { font-size: 0.9375rem; line-height: 1.6; color: var(--muted); }
 .comment + .comment { margin-top: 24px; }
@@ -947,8 +1308,30 @@ textarea.field {
 /* Writing a comment: set apart from the thread by space alone. */
 .comments__compose { margin-top: 48px; }
 .comments__compose .comment-box { max-width: 36em; }
-.comments__as { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.comments__as .auth__status { margin: 0; }
+/* "Commenting as": unknown until the session arrives, which is after the page shows. Rather than
+   pop in above the box and shove it down, the row folds open (0fr → 1fr animates its real height)
+   and its words fade in once there is room; Sign out folds it shut, quicker. Signed-out readers,
+   most of them, never see it move. The clip keeps the words in while the row is short; the row is
+   taller than the text, so the focus rings of its links still fit inside it. */
+.comments__as-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms var(--ease-swap);
+}
+.comments__as-fold[data-open] { grid-template-rows: 1fr; transition-duration: 300ms; }
+.comments__as-clip { min-height: 0; overflow: hidden; }
+.comments__as {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+.comments__as-fold[data-open] .comments__as { opacity: 1; transition: opacity 200ms var(--ease-out) 100ms; }
+/* the row is created in the same render that opens the fold, so it needs a state to fade from */
+@starting-style { .comments__as-fold[data-open] .comments__as { opacity: 0; } }
+/* a UI line about the box, not part of the article: the 14px of the Post button beside it, muted,
+   with the handle one step up in colour and weight instead of the browser's bold */
+.comments__as .auth__status { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.comments__as .auth__status strong { font-weight: 500; color: var(--ink-2); }
 
 .comment-box { max-width: 28em; }
 .comment-box--reply { margin-top: 12px; }
@@ -957,6 +1340,17 @@ textarea.field {
 .comment-box__count--error { color: var(--error); }
 
 .danger-zone { max-width: 28em; }
+/* one step below the article body: a settings note, not prose, kept under the 13px label's weight */
+.danger-zone__text { margin-bottom: 12px; font-size: 0.9375rem; line-height: 1.6; color: var(--ink-2); }
+
+/* ---------- Account page (account.tsx) ---------- */
+/* the same gap a post leaves between its title and its body */
+.account { margin-top: 40px; }
+.account > .auth__status { margin-top: 0; }
+/* the page's closing footnote, set apart from the delete section above it */
+.account > .auth__privacy { margin-top: 48px; }
+/* destructive, but behind a code: a small button whose label carries the warning, not a loud fill */
+.btn.danger-zone__btn { color: var(--error); }
 
 /* ---------- Contact letter ---------- */
 .letter {
@@ -1097,6 +1491,8 @@ textarea.field {
     background-color var(--m-out) var(--ease),
     box-shadow var(--m-out) var(--ease);
 }
+/* a secondary action inside a form section (Shuffle, Upload a photo): a step below the 36px default */
+.btn--sm { min-height: 32px; gap: 6px; padding: 0 10px; font-size: 0.8125rem; }
 /* a 1px edge drawn as a shadow, a top highlight, and a short drop: crisp, not floaty */
 .btn--primary {
   background-color: var(--cta-bg);
@@ -1136,7 +1532,8 @@ textarea.field {
 .btn:not(:disabled):active { transform: scale(0.96); transition-duration: var(--m-press); }
 .btn:disabled { opacity: 0.6; cursor: default; }
 /* only a running request shows the progress cursor; an idle button is never "loading" */
-.btn[aria-busy="true"] { cursor: progress; }
+/* busy is also disabled, but it is working, not unavailable: full strength, so the pixel sweep shows */
+.btn[aria-busy="true"] { opacity: 1; cursor: progress; }
 
 .reach {
   display: flex;
@@ -1183,15 +1580,18 @@ textarea.field {
 }
 .email__copy:active { background: var(--surface); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.1); }
 .email__copy:active svg { scale: 0.88; transition-duration: var(--m-press); }
-/* copy and tick share one cell and cross-fade (scale 0.25 → 1, blur 4px → 0), so it reads as one icon changing */
-.email__copy svg {
+/* copy and tick share one cell and cross-fade (scale 0.25 → 1, blur 4px → 0), so it reads as one icon changing.
+   The share links' Copy link button does the same. */
+.email__copy svg,
+.share__copy svg {
   grid-area: 1 / 1;
   transition: opacity 300ms var(--ease-swap), transform 300ms var(--ease-swap), filter 300ms var(--ease-swap), scale var(--m-out) var(--ease);
 }
-.email__copy .icon-copied,
-.email__copy[data-state="copied"] .icon-copy { opacity: 0; transform: scale(0.25); filter: blur(4px); }
-.email__copy[data-state="copied"] { color: var(--ink); }
-.email__copy[data-state="copied"] .icon-copied { opacity: 1; transform: none; filter: none; }
+:is(.email__copy, .share__copy) .icon-copied,
+:is(.email__copy, .share__copy)[data-state="copied"] .icon-copy { opacity: 0; transform: scale(0.25); filter: blur(4px); }
+:is(.email__copy, .share__copy)[data-state="copied"] { color: var(--ink); }
+:is(.email__copy, .share__copy)[data-state="copied"] .icon-copied { opacity: 1; transform: none; filter: none; }
+.share__copy { margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
 
 /* the copy button fills the pill’s full height, so the whole segment is clickable */
 .email > .tip { align-self: stretch; }
@@ -1264,7 +1664,7 @@ textarea.field {
   .email__link::before { inset: -12px -12px -12px -13px; }
   .email__copy::before { inset: -4px -4px -4px 0; }
   /* GitHub and LinkedIn: an 8px gap holds both 4px rings */
-  .reach__social { gap: 8px; }
+  .reach__social, .share { gap: 8px; }
   /* chips: 4px rows, 2px sides, so a ring fills its chip's own margin (38px tall) */
   .topic { margin: 4px 2px; }
   .topic::before { inset: -4px -2px; }
@@ -1452,18 +1852,40 @@ textarea.field {
 .progress__track { stroke: currentColor; opacity: 0.16; }
 .progress__fill { stroke: currentColor; stroke-linecap: round; }
 .progress__slot {
+  position: relative; /* the leaving name sits over the arriving one */
   display: inline-block;
   /* no clip: while the box widens, a longer word may run into the pill's padding for a
      moment at low opacity, which reads far better than letters cut off at a hard edge */
-  transition: width 200ms var(--ease-out); /* same timing as the word, so box and word move as one */
+  transition: width 300ms var(--ease-out); /* same timing as the word, so box and word move as one */
 }
-.progress__label { display: inline-block; padding-block: 2px; }
-/* a text swap travels 4px: enough to show the word arriving, not enough to read as a slide */
-@keyframes progress-word { from { opacity: 0; transform: translateY(4px); } }
+.progress__label {
+  display: inline-block;
+  padding-block: 2px;
+  /* a blog post's section heading can run long: cut it short rather than let the pill span the page */
+  max-width: min(26em, 100vw - 112px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+/* A section name rolls: the old one leaves in 150ms, then, 200ms in, the new one settles in over
+   300ms, so the two never sit on top of each other. Both travel 4px, enough to show the change,
+   not enough to read as a slide. Reading on, names roll up; scrolling back, down. The first name
+   to appear has nothing to wait for. */
+.progress__label--out { position: absolute; top: 0; left: 0; }
+.progress { --word-in: 4px; --word-out: -4px; }
+.progress[data-dir="up"] { --word-in: -4px; --word-out: 4px; }
+@keyframes progress-word { from { opacity: 0; transform: translateY(var(--word-in)); } }
+@keyframes progress-word-out { to { opacity: 0; transform: translateY(var(--word-out)); } }
 @media (prefers-reduced-motion: no-preference) {
   .progress { translate: -50% 8px; }
   .progress[data-visible] { translate: -50% 0; }
-  .progress__label { animation: progress-word 200ms var(--ease-out) both; }
+  .progress__label { animation: progress-word 300ms var(--ease-out) both; }
+  .progress__label[data-replacing] { animation-delay: 200ms; }
+  .progress__label--out { animation: progress-word-out 150ms var(--ease-out) both; }
+}
+/* no exit to wait for, so the old name would never be cleared: it simply isn't drawn */
+@media (prefers-reduced-motion: reduce) {
+  .progress__label--out { display: none; }
 }
 /* Reduced motion: the global reset would make the pill pop; it fades instead, with no travel */
 @media (prefers-reduced-motion: reduce) {

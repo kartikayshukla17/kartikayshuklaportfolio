@@ -10,7 +10,7 @@ import { ScrollProgress } from "~/components/ScrollProgress";
 import { Stack } from "~/components/Stack";
 import { Work } from "~/components/Work";
 import { Writing } from "~/components/Writing";
-import { site } from "~/data/site";
+import { SITE_URL, site } from "~/data/site";
 import { useInPageScroll } from "~/hooks/useInPageScroll";
 import { sendLetter } from "~/lib/contact";
 
@@ -28,7 +28,7 @@ export function meta({}: Route.MetaArgs) {
         "I ship the whole product, from the interface down to the infrastructure. Enquiry to Paid, busbar and CruxIO are mine.",
     },
     { property: "og:type", content: "website" },
-    { property: "og:image", content: "/share.jpg" },
+    { property: "og:image", content: `${SITE_URL}/share.jpg` }, // absolute: LinkedIn and X ignore a relative image
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }
@@ -51,9 +51,6 @@ export default function Home() {
 
   return (
     <>
-      <a className="skip-link" href="#top">
-        Skip to content
-      </a>
       <div className="page">
         <Masthead />
         <main id="top">

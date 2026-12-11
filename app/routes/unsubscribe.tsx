@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm";
 import { useFetcher, useLoaderData } from "react-router";
 import type { Route } from "./+types/unsubscribe";
+import { BackLink } from "~/components/BackLink";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
 import { PrimaryButton } from "~/components/PrimaryButton";
 import { getDb } from "~/db/client";
+import { focusOnMount } from "~/lib/focusOnMount";
 import { user } from "~/db/schema";
 import { verifyUnsubscribeToken } from "~/lib/subscribers";
 
@@ -43,6 +45,7 @@ export default function Unsubscribe() {
       <Masthead home={false} />
       <main id="top">
         <article className="post">
+          <BackLink fallback={{ href: "/blog", label: "All posts" }} />
           <h1 className="post__title">Unsubscribe</h1>
           <div className="prose post__body">
             {!data.valid ? (
@@ -69,7 +72,11 @@ function UnsubscribeForm({ token }: { token: string }) {
   const fetcher = useFetcher<{ ok: boolean }>();
 
   if (fetcher.data?.ok) {
-    return <p>You’re unsubscribed. You won’t get new-post emails anymore.</p>;
+    return (
+      <p tabIndex={-1} ref={focusOnMount}>
+        You’re unsubscribed. You won’t get new-post emails anymore.
+      </p>
+    );
   }
 
   return (

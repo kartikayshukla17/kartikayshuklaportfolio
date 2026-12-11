@@ -4,6 +4,11 @@ export const MAX_COMMENT_LENGTH = 2000;
 
 export type CommentError = "empty" | "too-long";
 
+export const COMMENT_ERROR_TEXT: Record<CommentError, string> = {
+  empty: "Write something first.",
+  "too-long": "Keep it under 2,000 characters.",
+};
+
 export function validateCommentText(text: string): CommentError | null {
   if (!text.trim()) return "empty";
   if (text.length > MAX_COMMENT_LENGTH) return "too-long";

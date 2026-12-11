@@ -1,14 +1,20 @@
 import { useState } from "react";
+import { Avatar } from "~/components/Avatar";
+import { BackLink } from "~/components/BackLink";
 import { AvatarPicker } from "~/components/AvatarPicker";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
+import { Input } from "~/components/Input";
+import { OtpInput } from "~/components/OtpInput";
 import { PrimaryButton } from "~/components/PrimaryButton";
 import { SelectField } from "~/components/SelectField";
 import { SignInFlow } from "~/components/SignInFlow";
+import { ThinkingLine } from "~/components/ThinkingLine";
 import { buildHandle, missingProfileFields } from "~/lib/auth";
 import { parseAvatarSettings, serializeAvatarSettings } from "~/lib/avatar";
 import { authClient } from "~/lib/auth-client";
 import { describeErrors } from "~/lib/contact";
+import { focusOnMount } from "~/lib/focusOnMount";
 import { nextStep } from "~/lib/signInFlow";
 
 type Role = "" | "student" | "professional";
@@ -25,6 +31,8 @@ type AccountUser = {
   image?: string | null;
 };
 
+const ACCOUNT_LOADING = ["Loading your account…", "Still loading your account…"];
+
 export default function Account() {
   const { data: session, isPending, refetch } = authClient.useSession();
   const [accountDeleted, setAccountDeleted] = useState(false);
@@ -34,35 +42,49 @@ export default function Account() {
       <Masthead home={false} />
       <main id="top">
         <article className="post">
+          <BackLink fallback={{ href: "/blog", label: "All posts" }} />
           <h1 className="post__title">Account</h1>
-          {accountDeleted ? (
-            <p className="auth__status">Your account has been deleted. Thanks for reading.</p>
-          ) : isPending ? null : nextStep(session) === "done" && session?.user ? (
-            <>
-              <EditProfile key={session.user.id} user={session.user} onPhotoChange={() => refetch()} />
-              <DeleteAccount email={session.user.email} onDeleted={() => setAccountDeleted(true)} />
-              <p className="auth__privacy">
-                <a className="ilink" href="/privacy">
-                  Privacy
-                </a>
+          <div className="account" aria-busy={(isPending && !accountDeleted) || undefined}>
+            {accountDeleted ? (
+              <p className="auth__status" tabIndex={-1} ref={focusOnMount}>
+                Your account has been deleted. Thanks for reading.
               </p>
-            </>
-          ) : (
-            // Signed out, or signed in with an unfinished profile. Keyed by user, so a sign-in or a
-            // sign-out remounts the flow at nextStep(session): signing out from the profile step
-            // goes back to the email step. The company guess comes from the session's email.
-            <>
-              <section aria-labelledby="account-signin-h">
-                <h2 id="account-signin-h" className="label">
-                  {session?.user ? "Finish your profile" : "Sign in to manage your account"}
-                </h2>
-                <SignInFlow key={session?.user?.id ?? "signed-out"} mode="inline" onDone={() => {}} />
-              </section>
-              {session?.user && (
+            ) : isPending ? (
+              <p className="auth__status">
+                <ThinkingLine states={ACCOUNT_LOADING} />
+              </p>
+            ) : nextStep(session) === "done" && session?.user ? (
+              <>
+                <section aria-labelledby="account-profile-h">
+                  <h2 id="account-profile-h" className="label">
+                    Profile
+                  </h2>
+                  <EditProfile key={session.user.id} user={session.user} onPhotoChange={() => refetch()} />
+                </section>
                 <DeleteAccount email={session.user.email} onDeleted={() => setAccountDeleted(true)} />
-              )}
-            </>
-          )}
+                <p className="auth__privacy">
+                  <a className="ilink" href="/privacy">
+                    Privacy
+                  </a>
+                </p>
+              </>
+            ) : (
+              // Signed out, or signed in with an unfinished profile. Keyed by user, so a sign-in or a
+              // sign-out remounts the flow at nextStep(session): signing out from the profile step
+              // goes back to the email step. The company guess comes from the session's email.
+              <>
+                <section aria-labelledby="account-signin-h">
+                  <h2 id="account-signin-h" className="label">
+                    {session?.user ? "Finish your profile" : "Sign in to manage your account"}
+                  </h2>
+                  <SignInFlow key={session?.user?.id ?? "signed-out"} mode="inline" onDone={() => {}} />
+                </section>
+                {session?.user && (
+                  <DeleteAccount email={session.user.email} onDeleted={() => setAccountDeleted(true)} />
+                )}
+              </>
+            )}
+          </div>
         </article>
       </main>
       <Footer />
@@ -140,22 +162,20 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
 
   return (
     <form className="auth" onSubmit={save} noValidate>
-      <div className="auth__field">
-        <label htmlFor="acc-first-name">First name</label>
-        <input
-          id="acc-first-name"
-          className="field"
-          type="text"
-          autoComplete="given-name"
-          value={firstName}
-          onChange={(e) => {
-            setFirstName(e.target.value);
-            setSaved(false);
-          }}
-          aria-invalid={isMissing("firstName")}
-          aria-describedby="account-error"
-        />
-      </div>
+      <Input
+        className="auth__field"
+        label="First name"
+        id="acc-first-name"
+        type="text"
+        autoComplete="given-name"
+        value={firstName}
+        onChange={(e) => {
+          setFirstName(e.target.value);
+          setSaved(false);
+        }}
+        aria-invalid={isMissing("firstName")}
+        aria-describedby="account-error"
+      />
 
       {!isAdmin && (
         <>
@@ -176,21 +196,19 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
             </SelectField>
           </div>
 
-          <div className="auth__field">
-            <label htmlFor="acc-company">{role === "student" ? "College" : "Company"}</label>
-            <input
-              id="acc-company"
-              className="field"
-              type="text"
-              value={company}
-              onChange={(e) => {
-                setCompany(e.target.value);
-                setSaved(false);
-              }}
-              aria-invalid={isMissing("company")}
-              aria-describedby="account-error"
-            />
-          </div>
+          <Input
+            className="auth__field"
+            label={role === "student" ? "College" : "Company"}
+            id="acc-company"
+            type="text"
+            value={company}
+            onChange={(e) => {
+              setCompany(e.target.value);
+              setSaved(false);
+            }}
+            aria-invalid={isMissing("company")}
+            aria-describedby="account-error"
+          />
         </>
       )}
 
@@ -212,9 +230,17 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
         }}
       />
 
-      <p className="auth__line">
-        Your handle: <strong>{previewHandle}</strong>
-      </p>
+      {/* The sign-in dialog's preview: how comments will show this reader once saved. */}
+      <div className="byline auth__preview" role="group" aria-label="How you appear on comments">
+        <Avatar handle={previewHandle} avatar={serializeAvatarSettings(avatar)} image={image} size={32} />
+        <div>
+          <p className="byline__name">
+            {firstName.trim() || "Your name"}
+            {!isAdmin && company.trim() && <span className="post__meta"> · {company.trim()}</span>}
+          </p>
+          <p className="post__meta">{previewHandle}</p>
+        </div>
+      </div>
 
       {!isAdmin && (
         <label className="auth__check">
@@ -232,6 +258,10 @@ function EditProfile({ user, onPhotoChange }: { user: AccountUser; onPhotoChange
 
       <p id="account-error" className="auth__error" role="alert">
         {showMissing ? describeErrors(missing) : error}
+      </p>
+      {/* The button's "Saved" isn't announced on its own: a label change on a focused button is silent. */}
+      <p className="sr-only" role="status">
+        {saved ? "Profile saved" : ""}
       </p>
 
       <div className="auth__actions">
@@ -256,6 +286,7 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failedTries, setFailedTries] = useState(0);
 
   async function sendCode() {
     setSending(true);
@@ -286,6 +317,7 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
       });
       if (!res.ok) {
         setError("That code’s wrong or expired. Request a new one.");
+        setFailedTries((n) => n + 1);
         return;
       }
       await authClient.signOut();
@@ -302,12 +334,12 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
       <h2 id="delete-account-h" className="label label--sub">
         Delete account
       </h2>
-      <p className="auth__line">Removes your account, your sessions, and your comments.</p>
+      <p className="danger-zone__text">Removes your account, your sessions, and your comments.</p>
 
       {stage === "idle" ? (
         <button
           type="button"
-          className="btn btn--secondary"
+          className="btn btn--secondary btn--sm danger-zone__btn"
           onClick={sendCode}
           disabled={sending}
           aria-busy={sending || undefined}
@@ -315,26 +347,35 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
           {sending ? "Sending…" : "Delete account"}
         </button>
       ) : (
-        <div className="auth__otp-row">
-          <input
-            className="field auth__otp"
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="one-time-code"
-            maxLength={6}
+        <div className="auth__field">
+          <label htmlFor="delete-otp">6-digit code</label>
+          {/* No onComplete: deleting stays a deliberate press of Confirm delete, never a side effect of typing. */}
+          <OtpInput
+            id="delete-otp"
+            // Mounts in place of the button just pressed, which would otherwise drop focus to the page.
+            autoFocus
             value={otp}
-            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            aria-label="6-digit code"
+            onValueChange={(next) => {
+              setOtp(next);
+              if (error) setError(null);
+            }}
+            readOnly={deleting}
+            shake={failedTries}
             aria-invalid={error ? true : undefined}
+            aria-describedby="delete-otp-hint delete-error"
           />
-          <PrimaryButton disabled={deleting || otp.length !== 6} busy={deleting} onClick={confirmDelete}>
-            {deleting ? "Deleting…" : "Confirm delete"}
-          </PrimaryButton>
+          <p id="delete-otp-hint" className="auth__hint">
+            Sent to <bdi>{email}</bdi>
+          </p>
+          <div className="auth__actions">
+            <PrimaryButton disabled={deleting || otp.length !== 6} busy={deleting} onClick={confirmDelete}>
+              {deleting ? "Deleting…" : "Confirm delete"}
+            </PrimaryButton>
+          </div>
         </div>
       )}
 
-      <p className="auth__error" role="alert">
+      <p id="delete-error" className="auth__error" role="alert">
         {error}
       </p>
     </section>

@@ -2,9 +2,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
 import { buildHandle, companyFromEmailDomain, isValidEmail, missingProfileFields } from "~/lib/auth";
 import { type AvatarSettings, parseAvatarSettings, serializeAvatarSettings } from "~/lib/avatar";
+import { safeStorage } from "~/lib/commentDraft";
+import { COMMENT_ERROR_TEXT, MAX_COMMENT_LENGTH, type CommentError, validateCommentText } from "~/lib/comments";
 import { describeErrors } from "~/lib/contact";
+import { clearProfileDraft, readProfileDraft, writeProfileDraft } from "~/lib/profileDraft";
 import { NETWORK_FAILED, nextStep, type Step } from "~/lib/signInFlow";
+import { Avatar } from "./Avatar";
 import { AvatarPicker } from "./AvatarPicker";
+import { Input } from "./Input";
+import { OtpInput } from "./OtpInput";
 import { PrimaryButton } from "./PrimaryButton";
 import { SelectField } from "./SelectField";
 
@@ -38,14 +44,20 @@ type FlowUser = {
  * The first field of each step carries data-autofocus; SignInDialog focuses it on open, and the
  * flow moves focus to it on every step change.
  */
+/** The comment waiting to be posted. It lives in the comment box; the profile step edits it in place. */
+export type CommentDraft = { value: string; onChange(text: string): void };
+
 export function SignInFlow({
   onDone,
   mode,
   startAt,
+  comment,
 }: {
   onDone(): void | Promise<void>;
   mode: "dialog" | "inline";
   startAt?: Step;
+  /** Dialog only: shown as an editable field above Post comment. */
+  comment?: CommentDraft;
 }) {
   const { data: session } = authClient.useSession();
   const sessionUser = session?.user as FlowUser | undefined;
@@ -78,21 +90,36 @@ export function SignInFlow({
     null,
   );
   const [resendIn, setResendIn] = useState(0);
+  // Counts codes the server turned down; each new one shakes the slots.
+  const [failedTries, setFailedTries] = useState(0);
 
-  // Profile step (pre-filled from the session when there is one: a blanked profile keeps its values)
-  const [firstName, setFirstName] = useState(sessionUser?.firstName ?? "");
+  // The dialog keeps unsaved profile answers in sessionStorage (it remounts this flow on each open).
+  // Never /account: it renders on the server, where a restored value would mismatch on hydration.
+  const draftStorage = () => (mode === "dialog" ? safeStorage(() => window.sessionStorage) : null);
+  const [restored] = useState(() => {
+    const storage = draftStorage();
+    return storage && sessionUser?.email ? readProfileDraft(storage, sessionUser.email) : null;
+  });
+
+  // Profile step: what was typed before the last close, else pre-filled from the session (a blanked
+  // profile keeps its values).
+  const [firstName, setFirstName] = useState(restored?.firstName ?? sessionUser?.firstName ?? "");
   const [role, setRole] = useState<Role>(() => {
+    if (restored) return restored.role;
     const r = sessionUser?.role;
     return r === "student" || r === "professional" ? r : "";
   });
-  const [company, setCompany] = useState(
-    () => sessionUser?.company || (companyFromEmailDomain(sessionUser?.email ?? "") ?? ""),
+  const [company, setCompany] = useState(() =>
+    restored ? restored.company : sessionUser?.company || (companyFromEmailDomain(sessionUser?.email ?? "") ?? ""),
   );
-  const [companyTouched, setCompanyTouched] = useState(false);
-  const [isAdult, setIsAdult] = useState(false);
-  const [wantsNewPosts, setWantsNewPosts] = useState(false);
+  const [companyTouched, setCompanyTouched] = useState(restored?.companyTouched ?? false);
+  const [isAdult, setIsAdult] = useState(restored?.isAdult ?? false);
+  const [wantsNewPosts, setWantsNewPosts] = useState(restored?.wantsNewPosts ?? false);
+  const [commentError, setCommentError] = useState<CommentError | null>(null);
   // Null until the picker is touched: the user (and so the default seed) can arrive after mount.
-  const [avatarChoice, setAvatarChoice] = useState<AvatarSettings | null>(null);
+  const [avatarChoice, setAvatarChoice] = useState<AvatarSettings | null>(() =>
+    restored?.avatar ? parseAvatarSettings(restored.avatar, sessionUser?.handle ?? "") : null,
+  );
   const [profileAttempted, setProfileAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<"failed" | "network" | null>(null);
@@ -127,6 +154,28 @@ export function SignInFlow({
   const accountEmail = user?.email ?? trimmedEmail;
   // On the client, the admin is the handle without a dot (reader handles, placeholders included, have one).
   const isAdmin = !!user?.handle && !user.handle.includes(".");
+
+  const draftEmail = user?.email;
+  useEffect(() => {
+    if (step !== "profile" || !draftEmail) return;
+    const storage = draftStorage();
+    if (!storage) return;
+    let avatarJson: string | null = null;
+    try {
+      avatarJson = avatarChoice ? serializeAvatarSettings(avatarChoice) : null;
+    } catch {
+      // An avatar the picker can't produce: keep the rest.
+    }
+    writeProfileDraft(storage, draftEmail, {
+      firstName,
+      role,
+      company,
+      companyTouched,
+      isAdult,
+      wantsNewPosts,
+      avatar: avatarJson,
+    });
+  }, [step, draftEmail, firstName, role, company, companyTouched, isAdult, wantsNewPosts, avatarChoice]);
 
   /* ---------- Email ---------- */
 
@@ -176,7 +225,12 @@ export function SignInFlow({
 
   async function resend() {
     if (resendIn > 0 || sending) return;
-    await requestCode();
+    if (await requestCode()) {
+      // The old code is dead now; start the slots over for the new one.
+      setOtp("");
+      setVerifyError(null);
+      document.getElementById(fieldId("otp"))?.focus();
+    }
   }
 
   async function verifyCode(e: React.FormEvent) {
@@ -195,6 +249,7 @@ export function SignInFlow({
         if (error.message === "OTP expired") setVerifyError("expired");
         else if (error.message === "Too many attempts") setVerifyError("too-many");
         else setVerifyError("wrong");
+        setFailedTries((n) => n + 1);
         return;
       }
       setOtp("");
@@ -252,6 +307,14 @@ export function SignInFlow({
       document.getElementById(fieldId(profileMissing[0].field))?.focus();
       return;
     }
+    // Checked before the profile is saved, so a blank comment doesn't leave a finished profile behind
+    // with nothing posted.
+    const invalidComment = comment ? validateCommentText(comment.value) : null;
+    setCommentError(invalidComment);
+    if (invalidComment) {
+      document.getElementById(fieldId("comment"))?.focus();
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
@@ -265,6 +328,8 @@ export function SignInFlow({
         setSaveError("failed");
         return;
       }
+      const storage = draftStorage();
+      if (storage) clearProfileDraft(storage);
       await onDone();
     } catch {
       setSaveError("network");
@@ -288,26 +353,30 @@ export function SignInFlow({
   if (step === "code") {
     return (
       <form key={step} {...formProps} onSubmit={verifyCode}>
+        {/* What this step is for, right under the title: the slots below are the answer to it. */}
+        <p id={fieldId("otp-hint")} className="auth__lead">
+          Enter the code we emailed to <bdi>{trimmedEmail}</bdi>.
+        </p>
         <div className="auth__field">
           <label htmlFor={fieldId("otp")}>6-digit code</label>
-          <div className="auth__otp-row">
-            <input
-              id={fieldId("otp")}
-              data-autofocus
-              className="field auth__otp"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={otp}
-              onChange={(e) => {
-                setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
-                if (verifyError === "short") setVerifyError(null);
-              }}
-              aria-invalid={verifyError ? true : undefined}
-              aria-describedby={`${fieldId("otp-hint")} ${errorId}`}
-            />
+          <OtpInput
+            id={fieldId("otp")}
+            data-autofocus
+            value={otp}
+            onValueChange={(next) => {
+              setOtp(next);
+              // Editing the code answers "short" and "wrong"; expired and too-many still need a new code.
+              if (verifyError === "short" || verifyError === "wrong") setVerifyError(null);
+            }}
+            // The last digit is the reader's "go": no need to reach for Verify.
+            onComplete={() => formRef.current?.requestSubmit()}
+            readOnly={verifying}
+            shake={failedTries}
+            aria-invalid={verifyError ? true : undefined}
+            aria-describedby={`${fieldId("otp-hint")} ${errorId}`}
+          />
+          <div className="auth__otp-meta">
+            <p className="auth__hint">Didn’t get it?</p>
             <button
               type="button"
               className="ilink-btn"
@@ -318,9 +387,6 @@ export function SignInFlow({
               {resendIn > 0 ? `Resend in ${resendIn}s` : sending ? "Resending…" : "Resend"}
             </button>
           </div>
-          <p id={fieldId("otp-hint")} className="auth__hint">
-            Sent to <bdi>{trimmedEmail}</bdi>
-          </p>
         </div>
         <p id={errorId} className="auth__error" role="alert">
           {verifyError === "short" && "Enter the 6-digit code from the email."}
@@ -346,21 +412,19 @@ export function SignInFlow({
     return (
       <form key={step} {...formProps} onSubmit={saveProfile}>
         <div className="auth__grid">
-          <div className="auth__field">
-            <label htmlFor={fieldId("firstName")}>First name</label>
-            <input
-              id={fieldId("firstName")}
-              data-autofocus
-              className="field"
-              type="text"
-              autoComplete="given-name"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              placeholder="Priya"
-              aria-invalid={isMissing("firstName")}
-              aria-describedby={errorId}
-            />
-          </div>
+          <Input
+            className="auth__field"
+            label="First name"
+            id={fieldId("firstName")}
+            data-autofocus
+            type="text"
+            autoComplete="given-name"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            placeholder="Priya"
+            aria-invalid={isMissing("firstName")}
+            aria-describedby={errorId}
+          />
 
           {!isAdmin && (
             <>
@@ -381,32 +445,38 @@ export function SignInFlow({
                 </SelectField>
               </div>
 
-              <div className="auth__field">
-                <label htmlFor={fieldId("company")}>{role === "student" ? "College" : "Company"}</label>
-                <input
-                  id={fieldId("company")}
-                  className="field"
-                  type="text"
-                  value={company}
-                  onChange={(e) => {
-                    setCompanyTouched(true);
-                    setCompany(e.target.value);
-                  }}
-                  placeholder={role === "student" ? "IIT Delhi" : "Stripe"}
-                  aria-invalid={isMissing("company")}
-                  aria-describedby={errorId}
-                />
-              </div>
+              <Input
+                className="auth__field"
+                label={role === "student" ? "College" : "Company"}
+                id={fieldId("company")}
+                type="text"
+                value={company}
+                onChange={(e) => {
+                  setCompanyTouched(true);
+                  setCompany(e.target.value);
+                }}
+                placeholder={role === "student" ? "IIT Delhi" : "Stripe"}
+                aria-invalid={isMissing("company")}
+                aria-describedby={errorId}
+              />
             </>
           )}
         </div>
 
         <AvatarPicker handle={user?.handle ?? ""} value={avatar} onChange={setAvatarChoice} />
 
+        {/* The post byline's look with the reader's own details; the handle is what comments show. */}
         {previewHandle && (
-          <p className="auth__line auth__handle">
-            You’ll show as <strong>{previewHandle}</strong>
-          </p>
+          <div className="byline auth__preview" role="group" aria-label="How you’ll appear on comments">
+            <Avatar handle={previewHandle} avatar={serializeAvatarSettings(avatar)} image={null} size={32} />
+            <div>
+              <p className="byline__name">
+                {firstName.trim()}
+                {!isAdmin && company.trim() && <span className="post__meta"> · {company.trim()}</span>}
+              </p>
+              <p className="post__meta">{previewHandle}</p>
+            </div>
+          </div>
         )}
 
         {!isAdmin && (
@@ -429,8 +499,27 @@ export function SignInFlow({
           </>
         )}
 
+        {comment && (
+          <div className="auth__field auth__comment">
+            <label htmlFor={fieldId("comment")}>Your comment</label>
+            <textarea
+              id={fieldId("comment")}
+              className="field"
+              value={comment.value}
+              onChange={(e) => {
+                comment.onChange(e.target.value);
+                if (commentError) setCommentError(null);
+              }}
+              maxLength={MAX_COMMENT_LENGTH}
+              aria-invalid={commentError ? true : undefined}
+              aria-describedby={errorId}
+            />
+          </div>
+        )}
+
         <p id={errorId} className="auth__error" role="alert">
           {showProfileMissing && describeErrors(profileMissing)}
+          {!showProfileMissing && commentError && COMMENT_ERROR_TEXT[commentError]}
           {!showProfileMissing && saveError === "failed" && "Couldn’t save that. Try again."}
           {!showProfileMissing && saveError === "network" && NETWORK_FAILED}
         </p>
@@ -452,24 +541,20 @@ export function SignInFlow({
 
   return (
     <form key={step} {...formProps} onSubmit={sendCode}>
-      <div className="auth__field">
-        <label htmlFor={fieldId("email")}>Email</label>
-        <input
-          id={fieldId("email")}
-          data-autofocus
-          className="field"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@company.com"
-          aria-invalid={showEmailMissing || undefined}
-          aria-describedby={`${fieldId("email-hint")} ${errorId}`}
-        />
-        <p id={fieldId("email-hint")} className="auth__hint">
-          No password. We email you a 6-digit code.
-        </p>
-      </div>
+      <Input
+        className="auth__field"
+        label="Email"
+        hint="No password. We email you a 6-digit code."
+        id={fieldId("email")}
+        data-autofocus
+        type="email"
+        autoComplete="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="you@company.com"
+        aria-invalid={showEmailMissing || undefined}
+        aria-describedby={errorId}
+      />
 
       {/* Honeypot: people never see or reach it */}
       <input

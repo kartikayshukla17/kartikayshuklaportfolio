@@ -1,4 +1,5 @@
 import type { Route } from "./+types/privacy";
+import { BackLink } from "~/components/BackLink";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
 import { site, SITE_URL } from "~/data/site";
@@ -22,6 +23,7 @@ export default function Privacy() {
       <Masthead home={false} />
       <main id="top">
         <article className="post">
+          <BackLink fallback={{ href: "/blog", label: "All posts" }} />
           <h1 className="post__title">Privacy</h1>
           <p className="post__meta">COMMENTING ON THIS SITE</p>
 
@@ -86,6 +88,8 @@ export default function Privacy() {
             </ul>
             <p>There's no way to turn off reply notifications short of deleting your account — they're
               part of what commenting means here.</p>
+            <p>These emails are sent from Kartikay’s Gmail account, so Google handles your email address
+              to deliver them.</p>
 
             <h2>Deleting your account</h2>
             <p>
