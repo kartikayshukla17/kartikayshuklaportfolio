@@ -250,15 +250,34 @@ test("first publish takes the slug from the working copy", () => {
   assert.equal(plan.ok && plan.live.slug, "my-post");
 });
 
-test("a later publish keeps the first date and firstPublishedAt, even with a new override", () => {
+test("later publish without an override keeps the date and firstPublishedAt", () => {
   const first = new Date("2025-03-04T09:00:00Z");
-  const row = { slug: "a-title", firstPublishedAt: first, date: "2025-03-04", draft: { ...good, body: "changed", dateOverride: "2025-09-09" } };
+  const row = { slug: "a-title", firstPublishedAt: first, date: "2025-03-04", draft: { ...good, body: "changed" } };
   const plan = planPublish(row, pctx);
   assert.equal(plan.ok, true);
   if (!plan.ok) return;
   assert.equal(plan.live.date, "2025-03-04");
   assert.equal(plan.live.firstPublishedAt, first);
   assert.equal(plan.live.bodyMarkdown, "changed");
+});
+
+test("later publish with an override applies it, and firstPublishedAt stays", () => {
+  const first = new Date("2025-03-04T09:00:00Z");
+  const row = { slug: "a-title", firstPublishedAt: first, date: "2025-03-04", draft: { ...good, dateOverride: "2025-09-09" } };
+  const plan = planPublish(row, pctx);
+  assert.equal(plan.ok, true);
+  if (!plan.ok) return;
+  assert.equal(plan.live.date, "2025-09-09");
+  assert.equal(plan.live.firstPublishedAt, first);
+});
+
+test("after publishing an override there are no unpublished changes", () => {
+  const row = { slug: "a-title", firstPublishedAt: new Date("2025-03-04T09:00:00Z"), date: "2025-03-04", draft: { ...good, dateOverride: "2025-09-09" } };
+  const plan = planPublish(row, pctx);
+  assert.equal(plan.ok, true);
+  if (!plan.ok) return;
+  const newLive = { ...plan.live, bodyMarkdown: plan.live.bodyMarkdown };
+  assert.equal(hasUnpublishedChanges(row.draft, newLive), false);
 });
 
 test("republishing an unpublished post that was published before is a later publish", () => {

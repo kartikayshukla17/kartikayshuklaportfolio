@@ -185,7 +185,7 @@ export type PublishPlan =
 /**
  * Publish (a draft) or publish changes (a published post): validate the working copy, then say what
  * the live copy becomes. The first time, `firstPublishedAt` is `now` and `date` the override or
- * `today`; after that both are kept, and the slug stays the row's whatever the working copy says.
+ * `today`; after that firstPublishedAt is kept and the date is the override if set, else kept (never reset to today); the slug stays the row's whatever the working copy says.
  */
 export function planPublish(
   row: { slug: string; firstPublishedAt: Date | null; date: string | null; draft: Fields },
@@ -207,7 +207,7 @@ export function planPublish(
       coverAlt: draft.coverAlt,
       authorId: draft.authorId,
       projectIds: draft.projectIds,
-      date: locked ? (row.date ?? draft.dateOverride ?? ctx.today) : (draft.dateOverride ?? ctx.today),
+      date: locked ? (draft.dateOverride ?? row.date ?? ctx.today) : (draft.dateOverride ?? ctx.today),
       firstPublishedAt: row.firstPublishedAt ?? ctx.now,
     },
   };
