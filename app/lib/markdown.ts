@@ -7,7 +7,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { readingTime } from "./posts.ts";
-import { imageSizeFromUrl } from "./uploads.ts";
+import { imageSizeFromUrl, isOnHost } from "./uploads.ts";
 
 /**
  * Markdown in a post body → the HTML readers get. One function for the editor's live preview
@@ -43,17 +43,6 @@ const schema = {
   },
   protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"] },
 };
-
-/** True when `src` is https on exactly `host` with no credentials. A null host accepts nothing. */
-function isOnHost(src: string, host: string | null): boolean {
-  if (!host) return false;
-  try {
-    const url = new URL(src);
-    return url.protocol === "https:" && url.host === host && !url.username && !url.password;
-  } catch {
-    return false;
-  }
-}
 
 function isBlank(node: ElementContent): boolean {
   return node.type === "text" && node.value.trim() === "";

@@ -3,7 +3,7 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { isRealDate } from "./realDate.ts";
 import { isValidSlug, slugify } from "./slug.ts";
-import { isOwnCoverUrl, isUploadMarkerUrl } from "./uploads.ts";
+import { isOnHost, isOwnCoverUrl, isUploadMarkerUrl } from "./uploads.ts";
 
 export type SlugProblem = "invalid" | "taken";
 
@@ -164,18 +164,26 @@ export function sanitizeCover<T extends { coverUrl: string | null }>(
 export type PublishProblems = Partial<Record<keyof Fields, string[]>>;
 
 /** What's wrong with the body's images, by parsing the Markdown (so code samples that look like images don't count). */
-function imageProblems(markdown: string): { missingAlt: number[]; unfinishedUpload: boolean } {
+function imageProblems(markdown: string, host: string | null): { missingAlt: number[]; offHost: number[]; unfinishedUpload: boolean } {
   const tree = unified().use(remarkParse).parse(markdown);
+  const definitions = new Map<string, string>();
+  visit(tree, "definition", (node) => {
+    if (!definitions.has(node.identifier)) definitions.set(node.identifier, node.url);
+  });
   const missingAlt: number[] = [];
+  const offHost: number[] = [];
   let unfinishedUpload = false;
   let n = 0;
   visit(tree, (node) => {
     if (node.type !== "image" && node.type !== "imageReference") return;
     n += 1;
     if (!node.alt?.trim()) missingAlt.push(n);
-    if (node.type === "image" && isUploadMarkerUrl(node.url)) unfinishedUpload = true;
+    const url = node.type === "image" ? node.url : definitions.get(node.identifier);
+    if (url !== undefined && isUploadMarkerUrl(url)) unfinishedUpload = true;
+    // A reference with no definition renders as text, not a picture.
+    else if (url !== undefined && !isOnHost(url, host)) offHost.push(n);
   });
-  return { missingAlt, unfinishedUpload };
+  return { missingAlt, offHost, unfinishedUpload };
 }
 
 /**
@@ -192,8 +200,9 @@ export function validatePublish(
   if (!fields.description.trim()) add("description", "Add a description.");
   if (!fields.body.trim()) add("body", "Write something in the body.");
   else {
-    const { missingAlt, unfinishedUpload } = imageProblems(fields.body);
+    const { missingAlt, offHost, unfinishedUpload } = imageProblems(fields.body, ctx.cover.host);
     for (const n of missingAlt) add("body", `Image ${n} has no alt text.`);
+    for (const n of offHost) add("body", `Image ${n} isn’t one uploaded here. Remove it or upload it again.`);
     if (unfinishedUpload) {
       add("body", "A picture didn’t finish uploading. Remove its “Uploading image…” placeholder or add the picture again.");
     }

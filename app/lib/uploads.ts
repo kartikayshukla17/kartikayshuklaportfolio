@@ -69,6 +69,17 @@ export function isAllowedUploadPathname(pathname: string, postId: string): boole
   return file !== null && (sizeFromFile(file) !== null || COVER_FILE.test(file));
 }
 
+/** True when `src` is https on exactly `host` with no credentials. A null host accepts nothing. */
+export function isOnHost(src: string, host: string | null): boolean {
+  if (!host) return false;
+  try {
+    const url = new URL(src);
+    return url.protocol === "https:" && url.host === host && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A cover URL this post may hold: https on exactly our Blob store's host (blobStoreHost in
  * auth.ts; null accepts nothing), no credentials or query, at this post's cover path.

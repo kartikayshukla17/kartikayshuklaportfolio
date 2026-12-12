@@ -162,11 +162,12 @@ const POST_ID = "0b9f6a52-4c1e-4f0e-9d0a-7f3c2d1e8a11";
 const STORE = "abc123.public.blob.vercel-storage.com";
 const COVER = `https://${STORE}/posts/${POST_ID}/cover-1200x630-aB3dE5gH7k.jpg`;
 const ctx = { slugTaken: false, authorIds: ["kartikay"], projectIds: ["cruxio", "other"], cover: { postId: POST_ID, host: STORE as string | null } };
+const IMG = (n: string) => `https://${STORE}/posts/${POST_ID}/${n}.webp`;
 const good = {
   title: "A title",
   slug: "a-title",
   description: "A description",
-  body: "Some text\n\n![a chart](https://x/y.webp)",
+  body: `Some text\n\n![a chart](${IMG("y")})`,
   coverUrl: null as string | null,
   coverAlt: "",
   authorId: "kartikay",
@@ -204,12 +205,12 @@ test("a taken slug is a slug problem", () => {
 });
 
 test("an image with no alt text is a body problem, found by parsing the Markdown, not by pattern", () => {
-  const problems = validatePublish({ ...good, body: "![](https://x/a.webp)\n\n![ ](https://x/b.webp)\n\n![fine](https://x/c.webp)\n\n`![](not-an-image)`" }, ctx);
+  const problems = validatePublish({ ...good, body: `![](${IMG("a")})\n\n![ ](${IMG("b")})\n\n![fine](${IMG("c")})\n\n\`![](not-an-image)\`` }, ctx);
   assert.deepEqual(problems, { body: ["Image 1 has no alt text.", "Image 2 has no alt text."] });
 });
 
 test("a reference-style image with no alt text is caught too", () => {
-  assert.deepEqual(validatePublish({ ...good, body: "![][pic]\n\n[pic]: https://x/a.webp" }, ctx), { body: ["Image 1 has no alt text."] });
+  assert.deepEqual(validatePublish({ ...good, body: `![][pic]\n\n[pic]: ${IMG("a")}` }, ctx), { body: ["Image 1 has no alt text."] });
 });
 
 test("a cover with alt text, or no cover, is fine", () => {
@@ -391,7 +392,7 @@ test("validatePublish refuses a body with an unfinished upload placeholder", () 
 });
 
 test("validatePublish reports each unfinished placeholder once and still names a missing alt", () => {
-  const body = "![Uploading image…](#upload-a1)\n\n![](https://x/a.webp)";
+  const body = `![Uploading image…](#upload-a1)\n\n![](${IMG("a")})`;
   assert.deepEqual(validatePublish({ ...good, body }, ctx), {
     body: [
       "Image 2 has no alt text.",
@@ -401,6 +402,23 @@ test("validatePublish reports each unfinished placeholder once and still names a
 });
 
 test("validatePublish accepts a real image with alt text and a caption", () => {
-  const body = '![A cat](https://x.public.blob.vercel-storage.com/posts/p/10x10-abcdefgh.webp "Mochi")';
+  const body = `![A cat](https://${STORE}/posts/p/10x10-abcdefgh.webp "Mochi")`;
   assert.deepEqual(validatePublish({ ...good, body }, ctx), {});
+});
+
+test("validatePublish refuses an image that isn't on the Blob host", () => {
+  const body = "![A cat](https://evil.example/cat.webp)\n\n![ok](" + IMG("ok") + ")\n\n![http](http://" + STORE + "/a.webp)";
+  assert.deepEqual(validatePublish({ ...good, body }, ctx), {
+    body: ["Image 1 isn’t one uploaded here. Remove it or upload it again.", "Image 3 isn’t one uploaded here. Remove it or upload it again."],
+  });
+});
+
+test("validatePublish accepts an image on the Blob host", () => {
+  assert.deepEqual(validatePublish({ ...good, body: `![ok](${IMG("ok")})` }, ctx), {});
+});
+
+test("validatePublish refuses any image when no Blob host is configured, reference-style too", () => {
+  const nohost = { ...ctx, cover: { postId: POST_ID, host: null } };
+  assert.deepEqual(validatePublish({ ...good, body: `![ok](${IMG("ok")})` }, nohost), { body: ["Image 1 isn’t one uploaded here. Remove it or upload it again."] });
+  assert.deepEqual(validatePublish({ ...good, body: `![ok][p]\n\n[p]: ${IMG("ok")}` }, nohost), { body: ["Image 1 isn’t one uploaded here. Remove it or upload it again."] });
 });
