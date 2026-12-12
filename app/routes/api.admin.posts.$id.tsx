@@ -23,7 +23,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (result.kind === "stale") {
       return adminJson({ error: "Edited somewhere else", draftVersion: result.draftVersion, draft: result.draft }, 409);
     }
-    return adminJson({ draftVersion: result.draftVersion, slugProblem: result.slugProblem });
+    return adminJson({ draftVersion: result.draftVersion, slugProblem: result.slugProblem, coverProblem: result.coverProblem });
   });
 }
 

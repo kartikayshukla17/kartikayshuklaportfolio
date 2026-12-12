@@ -38,16 +38,51 @@ export function inlineImagePathname(postId: string, width: number, height: numbe
   return `posts/${postId}/${width}x${height}-${random}.${ext}`;
 }
 
+/** The cover is always cropped to this, and always JPEG. */
+export const COVER_WIDTH = 1200;
+export const COVER_HEIGHT = 630;
+const COVER_FILE = new RegExp(`^cover-${COVER_WIDTH}x${COVER_HEIGHT}-${RANDOM}\\.jpg$`);
+
+/** `posts/<postId>/cover-1200x630-<random>.jpg` */
+export function coverPathname(postId: string, random: string): string {
+  return `posts/${postId}/cover-${COVER_WIDTH}x${COVER_HEIGHT}-${random}.jpg`;
+}
+
+function fileInPostFolder(pathname: string, postId: string): string | null {
+  if (!postId || postId.includes("/")) return null;
+  const prefix = `posts/${postId}/`;
+  return pathname.startsWith(prefix) ? pathname.slice(prefix.length) : null;
+}
+
+/** True for exactly the path coverPathname builds, for this post. */
+export function isCoverPathname(pathname: string, postId: string): boolean {
+  const file = fileInPostFolder(pathname, postId);
+  return file !== null && COVER_FILE.test(file);
+}
+
 /**
- * True for a pathname the token route may sign for this post: an inline image, exactly as
- * inlineImagePathname builds it. The cover image's pattern (Task 6) is added here as a second
- * file-name shape under the same `posts/<postId>/` folder.
+ * True for a pathname the token route may sign for this post: an inline image (as
+ * inlineImagePathname builds it) or the post's cover (coverPathname).
  */
 export function isAllowedUploadPathname(pathname: string, postId: string): boolean {
-  if (!postId || postId.includes("/")) return false;
-  const prefix = `posts/${postId}/`;
-  if (!pathname.startsWith(prefix)) return false;
-  return sizeFromFile(pathname.slice(prefix.length)) !== null;
+  const file = fileInPostFolder(pathname, postId);
+  return file !== null && (sizeFromFile(file) !== null || COVER_FILE.test(file));
+}
+
+/**
+ * A cover URL this post may hold: https on exactly our Blob store's host (blobStoreHost in
+ * auth.ts; null accepts nothing), no credentials or query, at this post's cover path.
+ */
+export function isOwnCoverUrl(value: unknown, postId: string, storeHost: string | null): value is string {
+  if (!storeHost || typeof value !== "string" || value.length > 512) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.host !== storeHost || url.username || url.password || url.search || url.hash) return false;
+  return isCoverPathname(url.pathname.slice(1), postId);
 }
 
 /** The size recorded in an inline image's URL, or null when the URL isn't one of ours. */

@@ -13,6 +13,7 @@ import {
   isUniqueViolation,
   lockSlug,
   planAutosave,
+  sanitizeCover,
   planPublish,
   untitledSlug,
   type PublishProblems,
@@ -229,12 +230,14 @@ export async function autosavePost(
   id: string,
   typedFields: PostFields,
   sentVersion: number,
-): Promise<{ kind: "not-found" } | { kind: "stale"; draftVersion: number; draft: PostFields } | { kind: "saved"; draftVersion: number; slugProblem: SlugProblem | null }> {
+): Promise<{ kind: "not-found" } | { kind: "stale"; draftVersion: number; draft: PostFields } | { kind: "saved"; draftVersion: number; slugProblem: SlugProblem | null; coverProblem: boolean }> {
   const db = getDb();
   const current = await getPostForAdmin(id);
   if (!current) return { kind: "not-found" };
   // Once first published the slug is the row's, whatever the request carries.
-  const fields = lockSlug(typedFields, current);
+  const slugLocked = lockSlug(typedFields, current);
+  // Only null or this post's own cover upload is stored; anything else is dropped without losing the rest of the save.
+  const { fields, coverProblem } = sanitizeCover(slugLocked, id, blobStoreHost(process.env.BLOB_READ_WRITE_TOKEN));
   const [owner] = await db.select({ id: posts.id }).from(posts).where(eq(posts.slug, fields.slug));
   const plan = planAutosave({ current, sentVersion, typedSlug: fields.slug, slugOwnerId: owner?.id ?? null });
   if (plan.kind === "stale") return { kind: "stale", draftVersion: current.draftVersion, draft: current.draft };
@@ -260,7 +263,7 @@ export async function autosavePost(
     const latest = await getPostForAdmin(id);
     return latest ? { kind: "stale", draftVersion: latest.draftVersion, draft: latest.draft } : { kind: "not-found" };
   }
-  return { kind: "saved", draftVersion: rows[0].draftVersion, slugProblem };
+  return { kind: "saved", draftVersion: rows[0].draftVersion, slugProblem, coverProblem };
 }
 
 /** Likes and comments that go with a post when it's deleted. */
@@ -299,6 +302,7 @@ export async function publishPost(id: string, now: Date): Promise<PublishResult>
     slugTaken: !!owner && owner.id !== id,
     authorIds: authors.map((a) => a.id),
     projectIds: allProjects.map((p) => p.id),
+    cover: { postId: id, host: blobStoreHost(process.env.BLOB_READ_WRITE_TOKEN) },
   });
   if (!plan.ok) return { kind: "invalid", problems: plan.problems };
 

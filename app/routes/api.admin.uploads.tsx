@@ -3,7 +3,7 @@ import { type HandleUploadBody, handleUpload } from "@vercel/blob/client";
 import type { Route } from "./+types/api.admin.uploads";
 import { adminEndpoint, adminJson } from "~/lib/admin.server";
 import { getPostForAdmin } from "~/lib/posts.server";
-import { ALLOWED_IMAGE_TYPES, isAllowedUploadPathname, MAX_ENCODED_BYTES } from "~/lib/uploads";
+import { ALLOWED_IMAGE_TYPES, isAllowedUploadPathname, isCoverPathname, MAX_ENCODED_BYTES } from "~/lib/uploads";
 
 class UploadRefused extends Error {
   constructor(
@@ -36,7 +36,8 @@ export async function action({ request }: Route.ActionArgs) {
           if (!isAllowedUploadPathname(pathname, postId)) throw new UploadRefused("Not allowed", 403);
           if (!(await getPostForAdmin(postId))) throw new UploadRefused("Not allowed", 403);
           return {
-            allowedContentTypes: [...ALLOWED_IMAGE_TYPES],
+            // A cover is always the JPEG the crop box encodes; inline pictures may be WebP too.
+            allowedContentTypes: isCoverPathname(pathname, postId) ? ["image/jpeg"] : [...ALLOWED_IMAGE_TYPES],
             maximumSizeInBytes: MAX_ENCODED_BYTES,
             addRandomSuffix: false,
           };

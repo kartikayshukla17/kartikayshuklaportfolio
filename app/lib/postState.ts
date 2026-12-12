@@ -3,7 +3,7 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { isRealDate } from "./realDate.ts";
 import { isValidSlug, slugify } from "./slug.ts";
-import { isUploadMarkerUrl } from "./uploads.ts";
+import { isOwnCoverUrl, isUploadMarkerUrl } from "./uploads.ts";
 
 export type SlugProblem = "invalid" | "taken";
 
@@ -145,6 +145,22 @@ export function discardChanges(live: LiveCopy): Fields {
   };
 }
 
+/** What makes a cover URL this post's own: the post and the Blob store host (null: none is configured). */
+export type CoverCheck = { postId: string; host: string | null };
+
+/**
+ * Autosave's guard on `coverUrl`: only null or this post's own cover upload is stored. Anything
+ * else becomes null with `coverProblem` set, so the rest of the save still goes through.
+ */
+export function sanitizeCover<T extends { coverUrl: string | null }>(
+  fields: T,
+  postId: string,
+  host: string | null,
+): { fields: T; coverProblem: boolean } {
+  if (fields.coverUrl === null || isOwnCoverUrl(fields.coverUrl, postId, host)) return { fields, coverProblem: false };
+  return { fields: { ...fields, coverUrl: null }, coverProblem: true };
+}
+
 export type PublishProblems = Partial<Record<keyof Fields, string[]>>;
 
 /** What's wrong with the body's images, by parsing the Markdown (so code samples that look like images don't count). */
@@ -168,7 +184,7 @@ function imageProblems(markdown: string): { missingAlt: number[]; unfinishedUplo
  */
 export function validatePublish(
   fields: Fields,
-  ctx: { slugTaken: boolean; authorIds: readonly string[]; projectIds: readonly string[] },
+  ctx: { slugTaken: boolean; authorIds: readonly string[]; projectIds: readonly string[]; cover: CoverCheck },
 ): PublishProblems {
   const problems: PublishProblems = {};
   const add = (field: keyof Fields, message: string) => (problems[field] ??= []).push(message);
@@ -186,7 +202,12 @@ export function validatePublish(
   else if (ctx.slugTaken) add("slug", "Another post already uses this slug.");
   if (!ctx.authorIds.includes(fields.authorId)) add("authorId", "Choose an author.");
   for (const id of fields.projectIds) if (!ctx.projectIds.includes(id)) add("projectIds", `Unknown project: ${id}.`);
-  if (fields.coverUrl && !fields.coverAlt.trim()) add("coverAlt", "Describe the cover image.");
+  if (fields.coverUrl) {
+    if (!isOwnCoverUrl(fields.coverUrl, ctx.cover.postId, ctx.cover.host)) {
+      add("coverUrl", "The cover isn’t one uploaded for this post. Remove it and add it again.");
+    }
+    if (!fields.coverAlt.trim()) add("coverAlt", "Describe the cover image.");
+  }
   if (fields.dateOverride !== null && !isRealDate(fields.dateOverride)) add("dateOverride", "Use a real date, like 2026-12-12.");
   return problems;
 }
@@ -217,7 +238,7 @@ export type PublishPlan =
  */
 export function planPublish(
   row: { slug: string; firstPublishedAt: Date | null; date: string | null; draft: Fields },
-  ctx: { now: Date; today: string; slugTaken: boolean; authorIds: readonly string[]; projectIds: readonly string[] },
+  ctx: { now: Date; today: string; slugTaken: boolean; authorIds: readonly string[]; projectIds: readonly string[]; cover: CoverCheck },
 ): PublishPlan {
   const { draft } = row;
   const locked = row.firstPublishedAt !== null;

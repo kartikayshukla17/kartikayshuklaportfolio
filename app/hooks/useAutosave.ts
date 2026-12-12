@@ -16,6 +16,7 @@ const MAX_BACKOFF_MS = 30_000;
 export function useAutosave(postId: string, fields: PostFields, initialVersion: number) {
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [slugProblem, setSlugProblem] = useState<SlugProblem | null>(null);
+  const [coverProblem, setCoverProblem] = useState(false);
 
   const latest = useRef(fields);
   const savedJson = useRef(JSON.stringify(fields));
@@ -73,12 +74,13 @@ export function useAutosave(postId: string, fields: PostFields, initialVersion: 
           setStatus("failed");
           return;
         }
-        const body = (await res.json()) as { draftVersion: number; slugProblem: SlugProblem | null };
+        const body = (await res.json()) as { draftVersion: number; slugProblem: SlugProblem | null; coverProblem?: boolean };
         version.current = body.draftVersion;
         savedJson.current = sentJson;
         attempts.current = 0;
         unknown.current = [];
         setSlugProblem(body.slugProblem);
+        setCoverProblem(body.coverProblem === true);
         if (isDirty()) {
           setStatus("unsaved");
           timer.current = setTimeout(() => void save(), 0);
@@ -155,5 +157,5 @@ export function useAutosave(postId: string, fields: PostFields, initialVersion: 
     setStatus("saved");
   }, []);
 
-  return { status, slugProblem, flush: () => void save(), flushAndWait, reset };
+  return { status, slugProblem, coverProblem, flush: () => void save(), flushAndWait, reset };
 }

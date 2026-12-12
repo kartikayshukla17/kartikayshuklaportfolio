@@ -156,9 +156,12 @@ test("a live copy with no projects column compares as an empty list", () => {
   assert.equal(hasUnpublishedChanges({ ...working, projectIds: [] }, { ...live, projectIds: null }), false);
 });
 
-import { isUniqueViolation, lockSlug, planPublish, validatePublish } from "./postState.ts";
+import { isUniqueViolation, lockSlug, planPublish, sanitizeCover, validatePublish } from "./postState.ts";
 
-const ctx = { slugTaken: false, authorIds: ["kartikay"], projectIds: ["cruxio", "other"] };
+const POST_ID = "0b9f6a52-4c1e-4f0e-9d0a-7f3c2d1e8a11";
+const STORE = "abc123.public.blob.vercel-storage.com";
+const COVER = `https://${STORE}/posts/${POST_ID}/cover-1200x630-aB3dE5gH7k.jpg`;
+const ctx = { slugTaken: false, authorIds: ["kartikay"], projectIds: ["cruxio", "other"], cover: { postId: POST_ID, host: STORE as string | null } };
 const good = {
   title: "A title",
   slug: "a-title",
@@ -185,7 +188,7 @@ test("every problem is listed at once, keyed by field", () => {
       slug: "Not Valid",
       authorId: "nobody",
       projectIds: ["cruxio", "ghost"],
-      coverUrl: "https://x/cover.jpg",
+      coverUrl: COVER,
       coverAlt: " ",
       dateOverride: "2025-02-30",
     },
@@ -210,7 +213,37 @@ test("a reference-style image with no alt text is caught too", () => {
 });
 
 test("a cover with alt text, or no cover, is fine", () => {
-  assert.deepEqual(validatePublish({ ...good, coverUrl: "https://x/c.jpg", coverAlt: "A cover" }, ctx), {});
+  assert.deepEqual(validatePublish({ ...good, coverUrl: COVER, coverAlt: "A cover" }, ctx), {});
+  assert.deepEqual(validatePublish({ ...good, coverUrl: null, coverAlt: "" }, ctx), {});
+});
+
+test("a cover with no alt text is a coverAlt problem", () => {
+  assert.deepEqual(validatePublish({ ...good, coverUrl: COVER, coverAlt: "  " }, ctx), { coverAlt: ["Describe the cover image."] });
+});
+
+test("a cover that isn't this post's own upload is a coverUrl problem", () => {
+  const other = `https://${STORE}/posts/another/cover-1200x630-aB3dE5gH7k.jpg`;
+  for (const url of [other, "https://x/c.jpg", COVER.replace(STORE, "evil.example.com")]) {
+    assert.deepEqual(validatePublish({ ...good, coverUrl: url, coverAlt: "A cover" }, ctx), { coverUrl: ["The cover isn’t one uploaded for this post. Remove it and add it again."] }, url);
+  }
+  assert.equal(validatePublish({ ...good, coverUrl: COVER, coverAlt: "A cover" }, { ...ctx, cover: { postId: POST_ID, host: null } }).coverUrl?.length, 1);
+});
+
+test("publishing copies the cover and its alt text to the live copy", () => {
+  const plan = planPublish({ ...draftRow, draft: { ...good, coverUrl: COVER, coverAlt: "A cover" } }, pctx);
+  assert.equal(plan.ok, true);
+  if (!plan.ok) return;
+  assert.equal(plan.live.coverUrl, COVER);
+  assert.equal(plan.live.coverAlt, "A cover");
+});
+
+test("autosave keeps a valid cover, and swaps a bad one for null with a coverProblem", () => {
+  const fields = { ...good, coverUrl: COVER, coverAlt: "A cover" };
+  assert.deepEqual(sanitizeCover(fields, POST_ID, STORE), { fields, coverProblem: false });
+  assert.deepEqual(sanitizeCover({ ...fields, coverUrl: null }, POST_ID, STORE), { fields: { ...fields, coverUrl: null }, coverProblem: false });
+  const bad = sanitizeCover({ ...fields, coverUrl: "https://evil.example.com/x.jpg" }, POST_ID, STORE);
+  assert.deepEqual(bad, { fields: { ...fields, coverUrl: null }, coverProblem: true });
+  assert.equal(sanitizeCover(fields, POST_ID, null).coverProblem, true);
 });
 
 test("a real date override is fine", () => {

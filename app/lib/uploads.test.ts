@@ -6,8 +6,11 @@ import {
   MAX_SOURCE_BYTES,
   fitWithin,
   imageSizeFromUrl,
+  coverPathname,
   inlineImagePathname,
   isAllowedUploadPathname,
+  isCoverPathname,
+  isOwnCoverUrl,
   sourceFileProblem,
 } from "./uploads.ts";
 
@@ -102,4 +105,47 @@ test("sourceFileProblem lets 5 MB exactly, an image, and an unnamed type (HEIC) 
   assert.equal(sourceFileProblem({ type: "image/png", size: 5242880 }), null);
   assert.equal(sourceFileProblem({ type: "image/heic", size: 1000 }), null);
   assert.equal(sourceFileProblem({ type: "", size: 1000 }), null);
+});
+
+const HOST = "abc123.public.blob.vercel-storage.com";
+
+test("allows the cover path for this post: cover-1200x630-<random>.jpg", () => {
+  assert.equal(coverPathname(ID, "aB3dE5gH7kZ9"), `posts/${ID}/cover-1200x630-aB3dE5gH7kZ9.jpg`);
+  assert.equal(isAllowedUploadPathname(`posts/${ID}/cover-1200x630-aB3dE5gH7k.jpg`, ID), true);
+  assert.equal(isCoverPathname(`posts/${ID}/cover-1200x630-aB3dE5gH7k.jpg`, ID), true);
+});
+
+test("refuses cover paths with the wrong size, extension, random part, post or shape", () => {
+  const bad = [
+    `posts/${ID}/cover-1200x631-aB3dE5gH7k.jpg`,
+    `posts/${ID}/cover-600x315-aB3dE5gH7k.jpg`,
+    `posts/${ID}/cover-1200x630-aB3dE5gH7k.webp`,
+    `posts/${ID}/cover-1200x630-.jpg`,
+    `posts/${ID}/cover-1200x630.jpg`,
+    `posts/${ID}/cover-1200x630-short.jpg`,
+    `posts/${ID}/cover-1200x630-aB3dE5gH7k-x.jpg`,
+    `posts/${ID}/extra/cover-1200x630-aB3dE5gH7k.jpg`,
+    `posts/other-post/cover-1200x630-aB3dE5gH7k.jpg`,
+    `posts/${ID}/Cover-1200x630-aB3dE5gH7k.jpg`,
+  ];
+  for (const p of bad) assert.equal(isAllowedUploadPathname(p, ID), false, p);
+  for (const p of bad) assert.equal(isCoverPathname(p, ID), false, p);
+});
+
+test("an inline image path is not a cover path", () => {
+  assert.equal(isCoverPathname(`posts/${ID}/1200x630-aB3dE5gH7k.jpg`, ID), false);
+});
+
+test("isOwnCoverUrl: https, our store's host, this post's cover path", () => {
+  const url = `https://${HOST}/posts/${ID}/cover-1200x630-aB3dE5gH7k.jpg`;
+  assert.equal(isOwnCoverUrl(url, ID, HOST), true);
+  assert.equal(isOwnCoverUrl(url, "another", HOST), false);
+  assert.equal(isOwnCoverUrl(url, ID, "evil.example.com"), false);
+  assert.equal(isOwnCoverUrl(url, ID, null), false);
+  assert.equal(isOwnCoverUrl(url.replace("https:", "http:"), ID, HOST), false);
+  assert.equal(isOwnCoverUrl(`https://user:pw@${HOST}/posts/${ID}/cover-1200x630-aB3dE5gH7k.jpg`, ID, HOST), false);
+  assert.equal(isOwnCoverUrl(`${url}?x=1`, ID, HOST), false);
+  assert.equal(isOwnCoverUrl(`https://${HOST}/posts/${ID}/1200x630-aB3dE5gH7k.jpg`, ID, HOST), false);
+  assert.equal(isOwnCoverUrl("not a url", ID, HOST), false);
+  assert.equal(isOwnCoverUrl(null, ID, HOST), false);
 });
