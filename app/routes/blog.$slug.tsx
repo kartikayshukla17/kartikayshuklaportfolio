@@ -17,13 +17,16 @@ import { cacheControl } from "~/lib/cacheHeaders";
 import { isAdminRequest } from "~/lib/admin.server";
 import { blobStoreHost } from "~/lib/auth";
 import { renderMarkdown } from "~/lib/markdown";
+import { isValidSlug } from "~/lib/slug";
 import { draftToPost, getDraftBySlug, getPublishedPost } from "~/lib/posts.server";
 
 export async function loader({ params, request }: Route.LoaderArgs) {
+  // Not a slug any post can have: a 404 without touching the database or the session.
+  if (!isValidSlug(params.slug)) throw notFound();
   const post = await getPublishedPost(params.slug);
   if (post) return data({ ...post, isDraft: false }, { headers: { "Cache-Control": cacheControl("published") } });
 
-  // Not published: only the admin may see the working copy. The renderer is imported here, in the loader, so it never reaches the reader's bundle.
+  // Not published: only the admin may see the working copy. The renderer is a top-level import, kept out of the reader's bundle only because React Router drops imports used solely by a loader.
   if (await isAdminRequest(request)) {
     const row = await getDraftBySlug(params.slug);
     if (row) {
@@ -35,7 +38,11 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       );
     }
   }
-  throw new Response("Not Found", { status: 404, headers: { "Cache-Control": cacheControl("not-found") } });
+  throw notFound();
+}
+
+function notFound() {
+  return new Response("Not Found", { status: 404, headers: { "Cache-Control": cacheControl("not-found") } });
 }
 
 // Only reached for a post that loaded; the 404's no-store is forwarded by root's headers().

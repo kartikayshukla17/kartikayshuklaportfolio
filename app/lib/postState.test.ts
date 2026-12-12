@@ -422,3 +422,11 @@ test("validatePublish refuses any image when no Blob host is configured, referen
   assert.deepEqual(validatePublish({ ...good, body: `![ok](${IMG("ok")})` }, nohost), { body: ["Image 1 isn’t one uploaded here. Remove it or upload it again."] });
   assert.deepEqual(validatePublish({ ...good, body: `![ok][p]\n\n[p]: ${IMG("ok")}` }, nohost), { body: ["Image 1 isn’t one uploaded here. Remove it or upload it again."] });
 });
+
+import { draftViewDate } from "./postState.ts";
+
+test("the admin's draft view shows the override, else the live date a published-then-unpublished post kept, else today", () => {
+  assert.equal(draftViewDate("2026-01-05", "2025-03-01", "2026-12-12"), "2026-01-05");
+  assert.equal(draftViewDate(null, "2025-03-01", "2026-12-12"), "2025-03-01");
+  assert.equal(draftViewDate(null, null, "2026-12-12"), "2026-12-12");
+});

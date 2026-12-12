@@ -10,6 +10,7 @@ import { resolveAuthor, resolveProjects, type Post } from "./posts";
 import {
   discardChanges,
   hasUnpublishedChanges,
+  draftViewDate,
   isUniqueViolation,
   lockSlug,
   planAutosave,
@@ -113,7 +114,7 @@ export async function listPublishedPosts(): Promise<Post[]> {
 }
 
 /** A draft's working copy, shaped like a published post so the same page can show it. `bodyMarkdown` is rendered by the caller. */
-export function draftToPost(row: { slug: string; draft: PostFields }, today: string) {
+export function draftToPost(row: { slug: string; date: string | null; draft: PostFields }, today: string) {
   const { draft } = row;
   const { author, unknownId } = resolveAuthor(draft.authorId);
   const { projects, unknownIds } = resolveProjects(draft.projectIds);
@@ -122,7 +123,7 @@ export function draftToPost(row: { slug: string; draft: PostFields }, today: str
     slug: row.slug,
     title: draft.title,
     description: draft.description,
-    date: draft.dateOverride ?? today,
+    date: draftViewDate(draft.dateOverride, row.date, today),
     image: draft.coverUrl ?? undefined,
     imageAlt: draft.coverUrl ? draft.coverAlt : undefined,
     author,
@@ -133,7 +134,7 @@ export function draftToPost(row: { slug: string; draft: PostFields }, today: str
 /** The working copy of a post with this slug, whatever its status. */
 export async function getDraftBySlug(slug: string) {
   const [row] = await getDb()
-    .select({ slug: posts.slug, draft: posts.draft })
+    .select({ slug: posts.slug, date: posts.date, draft: posts.draft })
     .from(posts)
     .where(eq(posts.slug, slug));
   return row ?? null;
@@ -260,7 +261,7 @@ export async function autosavePost(
     rows = await write(plan.writeSlug);
   } catch (err) {
     // Someone took the slug between the check and the write: save everything else.
-    if (!plan.writeSlug) throw err;
+    if (!plan.writeSlug || !isUniqueViolation(err)) throw err;
     rows = await write(false);
     slugProblem = "taken";
   }

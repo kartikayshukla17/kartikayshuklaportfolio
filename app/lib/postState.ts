@@ -281,3 +281,8 @@ export function isUniqueViolation(err: unknown): boolean {
   const e = err as { code?: unknown; cause?: { code?: unknown } } | null;
   return e?.code === "23505" || e?.cause?.code === "23505";
 }
+
+/** The date the admin's draft view shows: the override, else the live date the post already has, else today. */
+export function draftViewDate(dateOverride: string | null, liveDate: string | null, today: string): string {
+  return dateOverride ?? liveDate ?? today;
+}
