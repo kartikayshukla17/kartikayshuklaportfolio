@@ -1952,3 +1952,79 @@ body:has(:is(input, textarea, select):focus) .progress { opacity: 0; }
   }
 }
 
+
+/* ---------- Admin: post list, editor, draft banner ---------- */
+.draft-banner {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.admin-list__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.admin-list__head .label { margin: 0; }
+.admin-list__row { flex-wrap: wrap; row-gap: 2px; }
+.admin-filter { display: flex; gap: 4px; margin-bottom: 16px; }
+.admin-filter__btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-btn);
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.admin-filter__btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg, var(--card)); }
+.admin-filter__btn:focus-visible, .editor__tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* The editor is wider than the reading column: it breaks out of .page symmetrically, up to 1100px. */
+.editor { margin-inline: calc(50% - min(550px, 50vw - 24px)); }
+.editor__bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
+.editor__status { display: flex; align-items: center; gap: 12px; font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+.editor__status [data-status="retrying"], .editor__status [data-status="conflict"], .editor__status [data-status="failed"] { color: var(--error); }
+.editor__fields { display: grid; gap: 16px; margin-bottom: 24px; }
+.editor__row { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.editor__projects { margin: 0; padding: 0; border: 0; min-width: 0; }
+.editor__checks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.editor__tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.editor__tab {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+}
+.editor__tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.editor__panes { display: grid; gap: 24px; }
+.editor__pane:not([data-active]) { display: none; }
+.editor__toolbar { display: flex; gap: 8px; margin-bottom: 8px; }
+/* No fixed height: it grows with the text, so a phone keyboard never covers the line being typed. */
+.editor__textarea {
+  min-height: 50vh;
+  field-sizing: content;
+  resize: vertical;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+.editor__preview-label { display: none; margin-top: 0; }
+.editor__preview { margin-top: 0; overflow-wrap: anywhere; }
+
+@media (min-width: 900px) {
+  .editor__tabs { display: none; }
+  .editor__panes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .editor__pane:not([data-active]) { display: block; }
+  .editor__preview-label { display: block; margin-bottom: 8px; }
+  .editor__toolbar { min-height: 32px; }
+}

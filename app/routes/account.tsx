@@ -66,6 +66,19 @@ export default function Account() {
                   </h2>
                   <EditProfile key={session.user.id} user={session.user} onPhotoChange={() => refetch()} />
                 </section>
+                {/* Same admin rule as EditProfile; the pages behind this link check ADMIN_EMAIL on the server. */}
+                {!(session.user as AccountUser).handle.includes(".") && (
+                  <section aria-labelledby="account-posts-h">
+                    <h2 id="account-posts-h" className="label label--sub">
+                      Writing
+                    </h2>
+                    <p>
+                      <a className="ilink" href="/admin/posts">
+                        Your posts
+                      </a>
+                    </p>
+                  </section>
+                )}
                 <DeleteAccount email={session.user.email} onDeleted={() => setAccountDeleted(true)} />
                 <p className="auth__privacy">
                   <a className="ilink" href="/privacy">
