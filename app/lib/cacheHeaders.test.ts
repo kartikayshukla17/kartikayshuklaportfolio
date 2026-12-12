@@ -13,3 +13,7 @@ test("a not-found post is never cached, so a post published a moment later isn't
 test("a draft shown to the admin is private and never stored", () => {
   assert.equal(cacheControl("draft-as-admin"), "private, no-store");
 });
+
+test("a page served degraded (its data source failed) is never cached, so the gap isn't kept", () => {
+  assert.equal(cacheControl("degraded"), "no-store");
+});

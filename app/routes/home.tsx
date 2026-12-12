@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-router";
 import { data } from "react-router";
 import type { Route } from "./+types/home";
 import { ContactLetter } from "~/components/ContactLetter";
@@ -19,7 +20,13 @@ import { listPublishedPosts } from "~/lib/posts.server";
 import { reportFailure } from "~/lib/sentry.client";
 
 export async function loader() {
-  return data(await listPublishedPosts(), { headers: { "Cache-Control": cacheControl("published") } });
+  try {
+    return data(await listPublishedPosts(), { headers: { "Cache-Control": cacheControl("published") } });
+  } catch (err) {
+    // The home page is the portfolio: a database outage drops the Writing section, not the page.
+    Sentry.captureException(err, { tags: { area: "posts" } });
+    return data([], { headers: { "Cache-Control": cacheControl("degraded") } });
+  }
 }
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
