@@ -1,0 +1,63 @@
+/**
+ * Post pictures: the rules the browser and the upload-token route share, so they can't disagree.
+ * Pure and env-free (the markdown renderer reads sizes from paths with it too).
+ */
+
+/** What the browser encodes to, and the only types the token route lets through. */
+export const ALLOWED_IMAGE_TYPES = ["image/webp", "image/jpeg"] as const;
+/** The encoded file (not the original) may be this big. */
+export const MAX_ENCODED_BYTES = 4 * 1024 * 1024;
+/** An original bigger than this is refused before it's even decoded. */
+export const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
+/** Pictures are shrunk to at most this wide. */
+export const MAX_IMAGE_WIDTH = 2000;
+const MAX_IMAGE_HEIGHT = 20000;
+
+/** `width`×`height` shrunk to at most MAX_IMAGE_WIDTH wide, same ratio, never enlarged. */
+export function fitWithin(width: number, height: number): { width: number; height: number } {
+  if (width <= MAX_IMAGE_WIDTH) return { width, height };
+  return { width: MAX_IMAGE_WIDTH, height: Math.max(1, Math.round((height * MAX_IMAGE_WIDTH) / width)) };
+}
+
+const DIMENSION = "[1-9][0-9]{0,4}";
+const RANDOM = "[A-Za-z0-9]{8,}";
+const EXTENSION = "(?:webp|jpg)";
+// The size and random part of an inline file name. Blob's own limits aren't ours to rely on.
+const INLINE_FILE = new RegExp(`^(${DIMENSION})x(${DIMENSION})-${RANDOM}\\.${EXTENSION}$`);
+
+function sizeFromFile(file: string): { width: number; height: number } | null {
+  const m = INLINE_FILE.exec(file);
+  if (!m) return null;
+  const width = Number(m[1]);
+  const height = Number(m[2]);
+  return width <= MAX_IMAGE_WIDTH && height <= MAX_IMAGE_HEIGHT ? { width, height } : null;
+}
+
+/** `posts/<postId>/<width>x<height>-<random>.webp|.jpg` */
+export function inlineImagePathname(postId: string, width: number, height: number, random: string, ext: "webp" | "jpg"): string {
+  return `posts/${postId}/${width}x${height}-${random}.${ext}`;
+}
+
+/**
+ * True for a pathname the token route may sign for this post: an inline image, exactly as
+ * inlineImagePathname builds it. The cover image's pattern (Task 6) is added here as a second
+ * file-name shape under the same `posts/<postId>/` folder.
+ */
+export function isAllowedUploadPathname(pathname: string, postId: string): boolean {
+  if (!postId || postId.includes("/")) return false;
+  const prefix = `posts/${postId}/`;
+  if (!pathname.startsWith(prefix)) return false;
+  return sizeFromFile(pathname.slice(prefix.length)) !== null;
+}
+
+/** The size recorded in an inline image's URL, or null when the URL isn't one of ours. */
+export function imageSizeFromUrl(src: string): { width: number; height: number } | null {
+  let pathname: string;
+  try {
+    pathname = new URL(src).pathname;
+  } catch {
+    return null;
+  }
+  const m = /^\/posts\/[^/]+\/([^/]+)$/.exec(pathname);
+  return m ? sizeFromFile(m[1]) : null;
+}
