@@ -4,10 +4,10 @@ import { fitWithin, MAX_ENCODED_BYTES, sourceFileProblem } from "./uploads";
 /** What went wrong turning a picked file into an upload; `message` is what the editor shows. */
 export class PostImageError extends Error {}
 
-type Decoded = { source: CanvasImageSource; width: number; height: number; close(): void };
+export type Decoded = { source: CanvasImageSource; width: number; height: number; close(): void };
 
 /** createImageBitmap first; a browser that can't (older Safari, HEIC in some) may still draw it from an <img>. */
-async function decode(file: File): Promise<Decoded> {
+export async function decodeImage(file: File): Promise<Decoded> {
   try {
     const bitmap = await createImageBitmap(file);
     return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
@@ -36,7 +36,7 @@ export async function toPostImage(file: File): Promise<{ blob: Blob; width: numb
   const problem = sourceFileProblem(file);
   if (problem) throw new PostImageError(problem);
 
-  const decoded = await decode(file);
+  const decoded = await decodeImage(file);
   try {
     const { width, height } = fitWithin(decoded.width, decoded.height);
     const canvas = document.createElement("canvas");

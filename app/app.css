@@ -2052,6 +2052,18 @@ body:has(:is(input, textarea, select):focus) .progress { opacity: 0; }
 /* The picture just uploaded, above its alt and caption fields. */
 .imgdlg__preview { display: block; max-width: 100%; max-height: 160px; margin: 0 auto 16px; border-radius: var(--r-sm); outline: 1px solid var(--image-outline); outline-offset: -1px; }
 .imgdlg__fields { display: grid; gap: 14px; }
+/* Cover row: preview and buttons beside the alt text; the crop box lives in a dialog. No motion anywhere, so nothing changes under reduced motion. */
+.cover { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
+.cover__media { display: grid; gap: 10px; }
+.cover__thumb { aspect-ratio: 1200 / 630; width: 100%; max-width: 280px; overflow: hidden; border-radius: var(--r-sm); background: var(--surface); outline: 1px solid var(--image-outline); outline-offset: -1px; display: grid; place-items: center; font-size: 0.8125rem; color: var(--muted); }
+.cover__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.crop { display: grid; gap: 8px; }
+.crop__frame { position: relative; width: 100%; aspect-ratio: 1200 / 630; overflow: hidden; border-radius: var(--r-sm); background: var(--surface); outline: 1px solid var(--line-strong); outline-offset: -1px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.crop__frame:active { cursor: grabbing; }
+.crop__frame:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.crop__image { position: absolute; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+.crop__zoom { width: 100%; accent-color: var(--accent); }
 .editor__preview-label { display: none; margin-top: 0; }
 .editor__preview { margin-top: 0; overflow-wrap: anywhere; }
 

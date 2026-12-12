@@ -9,12 +9,20 @@ export type EditBody = (edit: (text: string, start: number, end: number) => Text
 
 export type UploadedImage = { id: string; url: string };
 
-const UPLOAD_FAILED = "Couldn’t upload that image. Try again.";
+export const UPLOAD_FAILED = "Couldn’t upload that image. Try again.";
 const ALPHANUMERIC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
 /** 12 random letters and digits for the file name (Blob adds no suffix of its own). */
-function randomName(): string {
+export function randomName(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => ALPHANUMERIC[b % ALPHANUMERIC.length]).join("");
+}
+
+/** Uploads `blob` to Vercel Blob at `path` through the admin token route; resolves to its public URL. */
+export async function uploadToBlob(path: string, blob: Blob): Promise<string> {
+  // Loaded on demand: only someone adding a picture needs the Blob client.
+  const { upload } = await import("@vercel/blob/client");
+  const stored = await upload(path, blob, { access: "public", handleUploadUrl: "/api/admin/uploads", contentType: blob.type });
+  return stored.url;
 }
 
 /**
@@ -43,10 +51,8 @@ export function useImageUploads(postId: string, editBody: EditBody) {
       try {
         const { blob, width, height } = await toPostImage(file);
         const path = inlineImagePathname(postId, width, height, randomName(), blob.type === "image/webp" ? "webp" : "jpg");
-        // Loaded on demand: only someone adding a picture needs the Blob client.
-        const { upload } = await import("@vercel/blob/client");
-        const stored = await upload(path, blob, { access: "public", handleUploadUrl: "/api/admin/uploads", contentType: blob.type });
-        setReady((queue) => [...queue, { id, url: stored.url }]);
+        const url = await uploadToBlob(path, blob);
+        setReady((queue) => [...queue, { id, url }]);
       } catch (err) {
         editRef.current((text, start, end) => removeUploadMarker(text, id, start, end), { focus: false });
         if (err instanceof PostImageError) {

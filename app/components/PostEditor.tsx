@@ -10,6 +10,7 @@ import { renderMarkdown } from "~/lib/markdown";
 import { allowedActions, hasUnpublishedChanges, startsAsTouched, type LiveCopy, type PostStatus, type PublishProblems } from "~/lib/postState";
 import { isValidSlug, slugify } from "~/lib/slug";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { CoverField } from "./CoverField";
 import { PhotoUploadIcon } from "./icons";
 import { ImageDetailsDialog } from "./ImageDetailsDialog";
 import { Input } from "./Input";
@@ -80,7 +81,7 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
     projectIds,
     dateOverride,
   };
-  const { status, slugProblem, flush, flushAndWait, reset } = useAutosave(postId, fields, draftVersion);
+  const { status, slugProblem, coverProblem, flush, flushAndWait, reset } = useAutosave(postId, fields, draftVersion);
 
   const localSlugProblem = !slugLocked && !isValidSlug(slug) ? "invalid" : null;
   const shownProblem = localSlugProblem ?? (slugLocked ? null : slugProblem);
@@ -366,6 +367,14 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
           error={slugError ?? problemText("slug")}
         />
         <Input label="Description" value={description} onChange={(e) => setDescription(e.target.value)} onBlur={flush} error={problemText("description")} />
+        <CoverField
+          postId={postId}
+          cover={cover}
+          onChange={setCover}
+          onBlur={flush}
+          problem={problemText("coverUrl") ?? (coverProblem ? "The cover wasn’t saved: it isn’t one uploaded for this post. Remove it and add it again." : undefined)}
+          altProblem={problemText("coverAlt")}
+        />
         <div className="editor__row">
           <div className="input">
             <label className="input__label" htmlFor={`${ids.panelWrite}-author`}>
