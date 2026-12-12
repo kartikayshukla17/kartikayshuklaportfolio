@@ -922,6 +922,12 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 /* keep the round shape under the site-wide focus ring (which sets a 6px radius) */
 .signin__close:focus-visible { border-radius: 50%; }
 
+/* The confirm window reuses .signin's frame; only the body and the button row are its own. */
+.confirm__body { font-size: 0.9375rem; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+.confirm__body p + p { margin-top: 8px; }
+.confirm__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.confirm .auth__error { margin-top: 12px; }
+
 /* ---------- Form fields: one style for every text input, select and textarea ---------- */
 .auth__field label,
 .input__label,
@@ -1987,6 +1993,10 @@ body:has(:is(input, textarea, select):focus) .progress { opacity: 0; }
 /* The editor is wider than the reading column: it breaks out of .page symmetrically, up to 1100px. */
 .editor { margin-inline: calc(50% - min(550px, 50vw - 24px)); }
 .editor__bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
+.editor__actions { display: flex; align-items: center; gap: 8px; }
+.editor__problems { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--error); border-radius: var(--r-btn); font-size: 0.875rem; line-height: 1.5; color: var(--error); }
+.editor__problems ul { margin: 4px 0 0; padding-left: 20px; }
+.editor__problem { margin-top: 6px; font-size: 0.8125rem; line-height: 1.4; color: var(--error); }
 .editor__status { display: flex; align-items: center; gap: 12px; font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
 .editor__status [data-status="retrying"], .editor__status [data-status="conflict"], .editor__status [data-status="failed"] { color: var(--error); }
 .editor__fields { display: grid; gap: 16px; margin-bottom: 24px; }

@@ -125,5 +125,20 @@ export function useAutosave(postId: string, fields: PostFields, initialVersion: 
     };
   }, [save]);
 
-  return { status, slugProblem, flush: () => void save() };
+  /**
+   * Saves whatever is pending and waits for it. True when the server has everything on screen; false
+   * when saving is stopped (conflict, refusal) or failing (it keeps retrying in the background).
+   */
+  const flushAndWait = useCallback(async (): Promise<boolean> => {
+    for (let i = 0; i < 5; i++) {
+      while (inflight.current) await new Promise((r) => setTimeout(r, 50));
+      if (stopped.current) return false;
+      if (!isDirty()) return true;
+      await save();
+      if (stopped.current || attempts.current > 0) return false;
+    }
+    return !isDirty();
+  }, [save]);
+
+  return { status, slugProblem, flush: () => void save(), flushAndWait };
 }

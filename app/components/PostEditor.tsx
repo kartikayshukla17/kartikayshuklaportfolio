@@ -1,13 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useNavigate, useRevalidator } from "react-router";
 import { authors } from "~/data/authors";
 import { projects } from "~/data/projects";
 import type { PostFields } from "~/db/schema";
 import { useAutosave, type SaveStatus } from "~/hooks/useAutosave";
 import { insertLink, toggleH2, type TextEdit } from "~/lib/editorText";
 import { renderMarkdown } from "~/lib/markdown";
-import { startsAsTouched } from "~/lib/postState";
+import { allowedActions, startsAsTouched, type PostStatus, type PublishProblems } from "~/lib/postState";
 import { isValidSlug, slugify } from "~/lib/slug";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { Input } from "./Input";
+import { PrimaryButton } from "./PrimaryButton";
 import { SelectField } from "./SelectField";
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
@@ -23,11 +26,31 @@ type Props = {
   postId: string;
   initial: PostFields;
   draftVersion: number;
-  published: boolean;
+  /** Follows `status` in the posts table: what the header label and buttons show. */
+  status: PostStatus;
+  /** Follows `firstPublishedAt`: once true the slug can't change, even after an unpublish. */
+  slugLocked: boolean;
+  /** What deleting a draft takes with it. */
+  counts: { likes: number; comments: number };
 };
 
+const FIELD_LABELS: Record<keyof PublishProblems, string> = {
+  title: "Title",
+  slug: "Slug",
+  description: "Description",
+  body: "Body",
+  coverUrl: "Cover",
+  coverAlt: "Cover alt text",
+  authorId: "Author",
+  projectIds: "Projects",
+  dateOverride: "Date",
+};
+
+type Dialog = "publish" | "unpublish" | "delete" | null;
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
 /** The post editor: fields, a plain Markdown textarea, a live preview, and autosave. Admin chunks only. */
-export function PostEditor({ postId, initial, draftVersion, published }: Props) {
+export function PostEditor({ postId, initial, draftVersion, status: postStatus, slugLocked, counts }: Props) {
   const [title, setTitle] = useState(initial.title);
   const [slug, setSlug] = useState(initial.slug);
   const [slugTouched, setSlugTouched] = useState(() => startsAsTouched(initial.title, initial.slug));
@@ -49,10 +72,10 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
     projectIds,
     dateOverride,
   };
-  const { status, slugProblem, flush } = useAutosave(postId, fields, draftVersion);
+  const { status, slugProblem, flush, flushAndWait } = useAutosave(postId, fields, draftVersion);
 
-  const localSlugProblem = !published && !isValidSlug(slug) ? "invalid" : null;
-  const shownProblem = localSlugProblem ?? (published ? null : slugProblem);
+  const localSlugProblem = !slugLocked && !isValidSlug(slug) ? "invalid" : null;
+  const shownProblem = localSlugProblem ?? (slugLocked ? null : slugProblem);
   const slugError =
     shownProblem === "taken"
       ? "Another post already uses this slug. Your text is saved; the address will stay as it was until this is changed."
@@ -62,7 +85,7 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
 
   function onTitle(next: string) {
     setTitle(next);
-    if (!slugTouched && !published) {
+    if (!slugTouched && !slugLocked) {
       const auto = slugify(next);
       if (auto) setSlug(auto);
     }
@@ -93,6 +116,102 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
     setBody(out.text);
   }
 
+  // Publish, unpublish, delete
+  const navigate = useNavigate();
+  const revalidator = useRevalidator();
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [problems, setProblems] = useState<PublishProblems | null>(null);
+  const triggers = { publish: useRef<HTMLButtonElement>(null), unpublish: useRef<HTMLButtonElement>(null), delete: useRef<HTMLButtonElement>(null) };
+  const statusLabel = useRef<HTMLSpanElement>(null);
+
+  // A problem is about the text it was found in: once anything is edited, the list is out of date.
+  const editedJson = JSON.stringify(fields);
+  useEffect(() => setProblems(null), [editedJson]);
+
+  // The button that was pressed is gone after a publish or unpublish: put focus on the new state.
+  const firstStatus = useRef(postStatus);
+  useEffect(() => {
+    if (firstStatus.current === postStatus) return;
+    firstStatus.current = postStatus;
+    statusLabel.current?.focus();
+  }, [postStatus]);
+
+  function problemText(field: keyof PublishProblems) {
+    return problems?.[field]?.join(" ");
+  }
+
+  function openDialog(next: Dialog) {
+    setDialogError(null);
+    setDialog(next);
+  }
+
+  /** POSTs (or DELETEs) and reports what the server said; null for a network failure. */
+  async function call(url: string, method: "POST" | "DELETE") {
+    try {
+      const res = await fetch(url, { method });
+      return { res, body: (await res.json().catch(() => null)) as { error?: string; problems?: PublishProblems } | null };
+    } catch {
+      return null;
+    }
+  }
+
+  async function publish() {
+    setBusy(true);
+    setDialogError(null);
+    try {
+      // What's on screen goes first: publish copies the saved working copy.
+      if (!(await flushAndWait())) {
+        setDialogError("Couldn’t save your latest changes, so nothing was published. Try again once it says Saved.");
+        return;
+      }
+      const out = await call(`/api/admin/posts/${postId}/publish`, "POST");
+      if (!out) return setDialogError("Couldn’t reach the server. Nothing was published; try again.");
+      if (out.res.status === 422 && out.body?.problems) {
+        setProblems(out.body.problems);
+        setDialog(null);
+      } else if (!out.res.ok) {
+        setDialogError(out.body?.error ?? "Couldn’t publish. Try again.");
+      } else {
+        setDialog(null);
+        void revalidator.revalidate();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unpublish() {
+    setBusy(true);
+    setDialogError(null);
+    try {
+      const out = await call(`/api/admin/posts/${postId}/unpublish`, "POST");
+      if (!out) return setDialogError("Couldn’t reach the server. It’s still published; try again.");
+      if (!out.res.ok) return setDialogError(out.body?.error ?? "Couldn’t unpublish. Try again.");
+      setDialog(null);
+      void revalidator.revalidate();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setDialogError(null);
+    try {
+      const out = await call(`/api/admin/posts/${postId}`, "DELETE");
+      if (!out) return setDialogError("Couldn’t reach the server. Nothing was deleted; try again.");
+      if (!out.res.ok) return setDialogError(out.body?.error ?? "Couldn’t delete. Try again.");
+      void navigate("/admin/posts");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const actions = allowedActions(postStatus, false);
+  const problemList = problems ? (Object.entries(problems) as [keyof PublishProblems, string[]][]) : [];
+
   const ids = { tabWrite: useId(), tabPreview: useId(), panelWrite: useId(), panelPreview: useId() };
   const conflict = status === "conflict";
 
@@ -111,9 +230,40 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
               Reload
             </button>
           )}
-          <span className="post__meta">{published ? "Published" : "Draft"}</span>
+          <span className="post__meta" ref={statusLabel} tabIndex={-1}>
+            {postStatus === "published" ? "Published" : "Draft"}
+          </span>
+          <div className="editor__actions">
+            {actions.includes("delete") && (
+              <button ref={triggers.delete} type="button" className="btn btn--secondary danger-zone__btn" onClick={() => openDialog("delete")}>
+                Delete
+              </button>
+            )}
+            {actions.includes("publish") && (
+              <PrimaryButton ref={triggers.publish} disabled={conflict} onClick={() => openDialog("publish")}>
+                Publish
+              </PrimaryButton>
+            )}
+            {actions.includes("unpublish") && (
+              <button ref={triggers.unpublish} type="button" className="btn btn--secondary" onClick={() => openDialog("unpublish")}>
+                Unpublish
+              </button>
+            )}
+          </div>
         </div>
       </div>
+      {problemList.length > 0 && (
+        <div className="editor__problems" role="alert">
+          Can’t publish yet:
+          <ul>
+            {problemList.map(([field, list]) => (
+              <li key={field}>
+                {FIELD_LABELS[field]}: {list.join(" ")}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {conflict && (
         <p className="auth__error" role="alert">
           This post was edited somewhere else. Reload to get the latest. Until then nothing here is saved, so copy anything you
@@ -122,11 +272,11 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
       )}
 
       <div className="editor__fields">
-        <Input label="Title" value={title} onChange={(e) => onTitle(e.target.value)} onBlur={flush} autoComplete="off" />
+        <Input label="Title" value={title} onChange={(e) => onTitle(e.target.value)} onBlur={flush} autoComplete="off" error={problemText("title")} />
         <Input
           label="Slug"
           value={slug}
-          readOnly={published}
+          readOnly={slugLocked}
           onChange={(e) => {
             setSlug(e.target.value);
             setSlugTouched(true);
@@ -135,10 +285,10 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          hint={published ? `/blog/${slug} — locked once published` : `/blog/${slug}`}
-          error={slugError}
+          hint={slugLocked ? `/blog/${slug} — locked once published` : `/blog/${slug}`}
+          error={slugError ?? problemText("slug")}
         />
-        <Input label="Description" value={description} onChange={(e) => setDescription(e.target.value)} onBlur={flush} />
+        <Input label="Description" value={description} onChange={(e) => setDescription(e.target.value)} onBlur={flush} error={problemText("description")} />
         <div className="editor__row">
           <div className="input">
             <label className="input__label" htmlFor={`${ids.panelWrite}-author`}>
@@ -151,6 +301,7 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
                 </option>
               ))}
             </SelectField>
+            <FieldProblem id={`${ids.panelWrite}-author-problem`} text={problemText("authorId")} />
           </div>
           <Input
             label="Date"
@@ -159,6 +310,7 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
             onChange={(e) => setDateOverride(e.target.value || null)}
             onBlur={flush}
             hint={dateOverride ? undefined : "Auto: the day it’s first published"}
+            error={problemText("dateOverride")}
           />
         </div>
         <fieldset className="editor__projects">
@@ -178,6 +330,7 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
               </label>
             ))}
           </div>
+          <FieldProblem id={`${ids.panelWrite}-projects-problem`} text={problemText("projectIds")} />
         </fieldset>
       </div>
 
@@ -230,7 +383,10 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
             onChange={(e) => setBody(e.target.value)}
             onBlur={flush}
             spellCheck
+            aria-invalid={problems?.body ? true : undefined}
+            aria-describedby={problems?.body ? `${ids.panelWrite}-body-problem` : undefined}
           />
+          <FieldProblem id={`${ids.panelWrite}-body-problem`} text={problemText("body")} />
         </div>
         <div
           className="editor__pane"
@@ -243,6 +399,55 @@ export function PostEditor({ postId, initial, draftVersion, published }: Props) 
           <div className="prose post__body editor__preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
         </div>
       </div>
+
+      <ConfirmDialog
+        open={dialog === "publish"}
+        title="Publish this post?"
+        confirmLabel="Publish"
+        busy={busy}
+        error={dialog === "publish" ? dialogError : null}
+        onConfirm={() => void publish()}
+        onClose={() => setDialog(null)}
+        returnFocusRef={triggers.publish}
+      >
+        <p>It goes live at /blog/{slug} for everyone, within about a minute. Anything unsaved is saved first.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={dialog === "unpublish"}
+        title="Unpublish this post?"
+        confirmLabel="Unpublish"
+        busy={busy}
+        error={dialog === "unpublish" ? dialogError : null}
+        onConfirm={() => void unpublish()}
+        onClose={() => setDialog(null)}
+        returnFocusRef={triggers.unpublish}
+      >
+        <p>Readers get a “not found” page within about a minute. Your text, likes and comments are kept, and you can publish it again.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={dialog === "delete"}
+        title="Delete this draft?"
+        confirmLabel="Delete draft"
+        danger
+        busy={busy}
+        error={dialog === "delete" ? dialogError : null}
+        onConfirm={() => void remove()}
+        onClose={() => setDialog(null)}
+        returnFocusRef={triggers.delete}
+      >
+        <p>
+          This deletes the post for good, along with {plural(counts.likes, "like")} and {plural(counts.comments, "comment")}.
+        </p>
+      </ConfirmDialog>
     </div>
+  );
+}
+
+function FieldProblem({ id, text }: { id: string; text: string | undefined }) {
+  if (!text) return null;
+  return (
+    <p id={id} className="editor__problem">
+      {text}
+    </p>
   );
 }
