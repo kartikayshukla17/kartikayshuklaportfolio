@@ -91,19 +91,19 @@ test("resolveUploadMarker is null when the marker was deleted", () => {
 
 test("removeUploadMarker takes the marker and its padding out", () => {
   const out = removeUploadMarker("One\n\n![Uploading image…](#upload-a1)\n\nTwo", "a1", 0, 0);
-  assert.equal(out.text, "One\n\nTwo");
+  assert.equal(out?.text, "One\n\nTwo");
 });
 
 test("removeUploadMarker at the ends leaves no stray blank lines", () => {
-  assert.equal(removeUploadMarker("![Uploading image…](#upload-a1)\n\nTwo", "a1", 0, 0).text, "Two");
-  assert.equal(removeUploadMarker("One\n\n![Uploading image…](#upload-a1)", "a1", 0, 0).text, "One\n\n");
+  assert.equal(removeUploadMarker("![Uploading image…](#upload-a1)\n\nTwo", "a1", 0, 0)?.text, "Two");
+  assert.equal(removeUploadMarker("One\n\n![Uploading image…](#upload-a1)", "a1", 0, 0)?.text, "One\n\n");
 });
 
 test("removeUploadMarker leaves another upload's marker alone", () => {
   const text = "![Uploading image…](#upload-a1)\n\n![Uploading image…](#upload-a2)";
-  assert.equal(removeUploadMarker(text, "a1", 0, 0).text, "![Uploading image…](#upload-a2)");
+  assert.equal(removeUploadMarker(text, "a1", 0, 0)?.text, "![Uploading image…](#upload-a2)");
 });
 
-test("removeUploadMarker does nothing when the marker is gone", () => {
-  assert.deepEqual(removeUploadMarker("text", "a1", 2, 3), { text: "text", selectionStart: 2, selectionEnd: 3 });
+test("removeUploadMarker returns null when the marker is gone, so no edit is applied", () => {
+  assert.equal(removeUploadMarker("text", "a1", 2, 3), null);
 });

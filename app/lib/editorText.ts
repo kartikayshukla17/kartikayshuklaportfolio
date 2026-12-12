@@ -88,11 +88,11 @@ export function resolveUploadMarker(
   return replaceRange(text, i, i + marker.length, image, selStart, selEnd);
 }
 
-/** Takes the marker out, and the blank lines that padded it, leaving the text around it as it was. */
-export function removeUploadMarker(text: string, id: string, selStart: number, selEnd: number): TextEdit {
+/** Takes the marker out, and the blank lines that padded it, leaving the text around it as it was. Null when the marker is already gone, so the caller changes nothing. */
+export function removeUploadMarker(text: string, id: string, selStart: number, selEnd: number): TextEdit | null {
   const marker = uploadMarker(id);
   const i = text.indexOf(marker);
-  if (i === -1) return { text, selectionStart: selStart, selectionEnd: selEnd };
+  if (i === -1) return null;
   const before = text.slice(0, i);
   const after = text.slice(i + marker.length);
   const trailing = countTrailing(before);
