@@ -47,7 +47,20 @@ export function meta({ loaderData: post }: Route.MetaArgs) {
   if (!post) return [];
 
   const url = `${SITE_URL}/blog/${post.slug}`;
+  // The cover (live copy for a published post, working copy in the admin's draft view), else the site-wide card.
   const image = post.image ?? `${SITE_URL}/share.jpg`;
+  const imageTags = [
+    { property: "og:image", content: image },
+    { name: "twitter:image", content: image },
+    // The cover is always cropped to 1200x630; share.jpg's size isn't ours to claim here.
+    ...(post.image
+      ? [
+          { property: "og:image:width", content: "1200" },
+          { property: "og:image:height", content: "630" },
+          ...(post.imageAlt ? [{ property: "og:image:alt", content: post.imageAlt }, { name: "twitter:image:alt", content: post.imageAlt }] : []),
+        ]
+      : []),
+  ];
   const title = `${post.title} — Kartikay Shukla`;
   if (post.isDraft) return [{ title }, { name: "robots", content: "noindex" }];
 
@@ -59,7 +72,7 @@ export function meta({ loaderData: post }: Route.MetaArgs) {
     { property: "og:description", content: post.description },
     { property: "og:type", content: "article" },
     { property: "og:url", content: url },
-    { property: "og:image", content: image },
+    ...imageTags,
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }

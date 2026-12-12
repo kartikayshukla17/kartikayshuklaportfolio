@@ -21,6 +21,7 @@ import {
 } from "./postState";
 
 export type PublishedPost = Post & {
+  imageAlt?: string;
   author: Author;
   projects: Project[];
   bodyHtml: string;
@@ -33,6 +34,7 @@ type LiveRow = {
   bodyHtml?: string | null;
   readingMinutes: number | null;
   coverUrl: string | null;
+  coverAlt?: string | null;
   authorId: string | null;
   projectIds: string[] | null;
   date: string | null;
@@ -59,6 +61,7 @@ function toPost(row: LiveRow) {
     date: row.date ?? "",
     readingMinutes: row.readingMinutes ?? 1,
     image: row.coverUrl ?? undefined,
+    imageAlt: row.coverUrl ? (row.coverAlt ?? "") : undefined,
     author,
     projects,
   };
@@ -76,6 +79,7 @@ export async function getPublishedPost(slug: string): Promise<PublishedPost | nu
       bodyHtml: posts.bodyHtml,
       readingMinutes: posts.readingMinutes,
       coverUrl: posts.coverUrl,
+      coverAlt: posts.coverAlt,
       authorId: posts.authorId,
       projectIds: posts.projectIds,
       date: posts.date,
@@ -120,6 +124,7 @@ export function draftToPost(row: { slug: string; draft: PostFields }, today: str
     description: draft.description,
     date: draft.dateOverride ?? today,
     image: draft.coverUrl ?? undefined,
+    imageAlt: draft.coverUrl ? draft.coverAlt : undefined,
     author,
     projects,
   };
