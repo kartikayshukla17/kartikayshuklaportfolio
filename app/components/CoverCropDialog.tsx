@@ -29,7 +29,7 @@ export function CoverCropDialog({
 }) {
   const [view, setView] = useState<CropView | null>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const helpId = useId();
   const zoomId = useId();
 
@@ -45,19 +45,23 @@ export function CoverCropDialog({
   const unitsPerPixel = () => COVER_WIDTH / (frame.current?.getBoundingClientRect().width || COVER_WIDTH);
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
-    if (busy || (e.pointerType === "mouse" && e.button !== 0)) return;
+    // One pointer drags at a time: a second finger is ignored until the first lets go.
+    if (busy || drag.current || (e.pointerType === "mouse" && e.button !== 0)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, y: e.clientY };
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
     const last = drag.current;
-    if (!last || !view) return;
+    if (!last || last.id !== e.pointerId) return;
     const k = unitsPerPixel();
-    drag.current = { x: e.clientX, y: e.clientY };
-    setView(panBy(view, (e.clientX - last.x) * k, (e.clientY - last.y) * k, w, h));
+    const dx = (e.clientX - last.x) * k;
+    const dy = (e.clientY - last.y) * k;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    // Functional update: two moves before a render must both count.
+    setView((v) => (v ? panBy(v, dx, dy, w, h) : v));
   }
-  const endDrag = () => {
-    drag.current = null;
+  const endDrag = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id === e.pointerId) drag.current = null;
   };
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (!view || busy || e.ctrlKey || e.metaKey || e.altKey) return;

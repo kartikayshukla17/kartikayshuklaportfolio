@@ -62,7 +62,7 @@ export function meta({ loaderData: post }: Route.MetaArgs) {
       : []),
   ];
   const title = `${post.title} — Kartikay Shukla`;
-  if (post.isDraft) return [{ title }, { name: "robots", content: "noindex" }];
+  if (post.isDraft) return [{ title }, { name: "robots", content: "noindex" }, ...imageTags];
 
   return [
     { title },

@@ -12,13 +12,16 @@ export type Cover = { url: string | null; alt: string };
 
 type Picked = { decoded: Decoded; image: CropImage };
 
+/** The device couldn't encode: reported to Sentry, unlike a too-big result, which is the writer's to fix. */
+class EncodeFailure extends Error {}
+
 /** The picked picture drawn through the crop onto a 1200×630 canvas, as a JPEG at quality 0.85. */
 async function renderCover(decoded: Decoded, view: CropView): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = COVER_WIDTH;
   canvas.height = COVER_HEIGHT;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new PostImageError("Couldn’t prepare that image");
+  if (!ctx) throw new EncodeFailure("2d canvas context unavailable");
   ctx.imageSmoothingQuality = "high";
   // Opaque white under it: JPEG has no alpha, and clear pixels would encode as black.
   ctx.fillStyle = "#fff";
@@ -26,7 +29,7 @@ async function renderCover(decoded: Decoded, view: CropView): Promise<Blob> {
   const { sx, sy, sw, sh } = sourceRect(view);
   ctx.drawImage(decoded.source, sx, sy, sw, sh, 0, 0, COVER_WIDTH, COVER_HEIGHT);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-  if (!blob) throw new PostImageError("Couldn’t prepare that image");
+  if (!blob) throw new EncodeFailure("canvas.toBlob returned null");
   if (blob.size > MAX_ENCODED_BYTES) throw new PostImageError("That cover is over 4 MB after cropping. Pick a smaller image");
   return blob;
 }
@@ -104,7 +107,7 @@ export function CoverField({
       if (err instanceof PostImageError) setDialogError(err.message);
       else {
         reportFailure("post-cover", err);
-        setDialogError(UPLOAD_FAILED);
+        setDialogError(err instanceof EncodeFailure ? "Couldn’t prepare that image" : UPLOAD_FAILED);
       }
     } finally {
       setBusy(false);
