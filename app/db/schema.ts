@@ -1,4 +1,4 @@
-import { bigint, boolean, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 /**
  * Better Auth's own tables (plus our additionalFields on `user`), hand-written against its
@@ -132,3 +132,52 @@ export const postEmailSends = pgTable(
   },
   (table) => [primaryKey({ columns: [table.slug, table.userId] })],
 );
+
+/** The editable fields of a post: what the editor reads and autosaves (the working copy). */
+export type PostFields = {
+  title: string;
+  slug: string;
+  description: string;
+  /** Markdown. */
+  body: string;
+  coverUrl: string | null;
+  coverAlt: string;
+  /** Id from app/data/authors.ts. */
+  authorId: string;
+  /** Ids from app/data/projects.ts. */
+  projectIds: string[];
+  /** "YYYY-MM-DD"; null means the date of the first publish. */
+  dateOverride: string | null;
+};
+
+/**
+ * One row per post. The editable fields exist twice: the working copy (`draft`, always present,
+ * autosaved) and the live copy (the plain columns readers are served, filled on publish and null
+ * until the first one). `slug` ties a post to its likes, comments and email-send rows, so it
+ * isn't a foreign key to them; it's just the same string.
+ */
+export const posts = pgTable("posts", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  /** "draft" | "published" */
+  status: text("status").notNull(),
+  draft: jsonb("draft").$type<PostFields>().notNull(),
+  /** Bumps on every autosave, so a stale second tab can be refused. */
+  draftVersion: integer("draft_version").notNull().default(0),
+  title: text("title"),
+  description: text("description"),
+  bodyMarkdown: text("body_markdown"),
+  /** Rendered once, at publish. */
+  bodyHtml: text("body_html"),
+  readingMinutes: integer("reading_minutes"),
+  coverUrl: text("cover_url"),
+  coverAlt: text("cover_alt"),
+  authorId: text("author_id"),
+  projectIds: text("project_ids").array(),
+  /** "YYYY-MM-DD", the date readers see. */
+  date: text("date"),
+  /** Set once, on the first publish; locks the slug. */
+  firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
