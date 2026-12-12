@@ -1,6 +1,7 @@
 import type { posts } from "../db/schema.ts";
 import { DEFAULT_AUTHOR_ID } from "../data/authors.ts";
 import { renderMarkdown } from "./markdown.ts";
+import { isRealDate } from "./realDate.ts";
 
 /**
  * The pure core of scripts/import-mdx-posts.ts: given the parsed MDX files and the slugs already
@@ -35,13 +36,6 @@ export function splitFrontmatter(raw: string): { frontmatter: string; body: stri
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function isRealDate(value: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!m) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return date.getUTCFullYear() === Number(m[1]) && date.getUTCMonth() + 1 === Number(m[2]) && date.getUTCDate() === Number(m[3]);
 }
 
 function toRow(file: ImportFile, newId: () => string): typeof posts.$inferInsert {

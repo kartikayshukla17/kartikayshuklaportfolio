@@ -92,3 +92,206 @@ test("with several attempts, the one the server stored is found", () => {
   assert.deepEqual(findOwnWrite([mine, newer], { ...mine }), mine);
   assert.deepEqual(findOwnWrite([mine, newer], { ...newer }), newer);
 });
+
+// ---- Task 3: publish, unpublish, delete ----
+import { allowedActions, hasUnpublishedChanges } from "./postState.ts";
+
+test("a draft can be published or deleted, nothing else", () => {
+  assert.deepEqual(allowedActions("draft", false), ["publish", "delete"]);
+});
+
+test("a published post with no changes can only be unpublished (never deleted)", () => {
+  assert.deepEqual(allowedActions("published", false), ["unpublish"]);
+});
+
+test("a published post with changes can publish changes, discard them, or unpublish", () => {
+  assert.deepEqual(allowedActions("published", true), ["publishChanges", "discard", "unpublish"]);
+});
+
+const working = {
+  title: "T",
+  slug: "t",
+  description: "D",
+  body: "B",
+  coverUrl: null as string | null,
+  coverAlt: "",
+  authorId: "kartikay",
+  projectIds: ["cruxio"],
+  dateOverride: null as string | null,
+};
+const live = {
+  title: "T",
+  slug: "t",
+  description: "D",
+  bodyMarkdown: "B",
+  coverUrl: null as string | null,
+  coverAlt: null as string | null,
+  authorId: "kartikay",
+  projectIds: ["cruxio"] as string[] | null,
+  date: "2025-03-04" as string | null,
+};
+
+test("identical working and live copies have no unpublished changes (imported null date override and null cover alt included)", () => {
+  assert.equal(hasUnpublishedChanges(working, live), false);
+});
+
+test("each field counts as a change on its own", () => {
+  assert.equal(hasUnpublishedChanges({ ...working, title: "T2" }, live), true);
+  assert.equal(hasUnpublishedChanges({ ...working, slug: "t2" }, live), true);
+  assert.equal(hasUnpublishedChanges({ ...working, description: "D2" }, live), true);
+  assert.equal(hasUnpublishedChanges({ ...working, body: "B2" }, live), true);
+  assert.equal(hasUnpublishedChanges({ ...working, coverUrl: "https://x/y.jpg" }, live), true);
+  assert.equal(hasUnpublishedChanges({ ...working, coverAlt: "alt" }, live), true);
+  assert.equal(hasUnpublishedChanges({ ...working, authorId: "someone" }, live), true);
+  assert.equal(hasUnpublishedChanges({ ...working, projectIds: [] }, live), true);
+  assert.equal(hasUnpublishedChanges({ ...working, projectIds: ["cruxio", "other"] }, live), true);
+});
+
+test("a date override equal to the live date is no change; a different one is", () => {
+  assert.equal(hasUnpublishedChanges({ ...working, dateOverride: "2025-03-04" }, live), false);
+  assert.equal(hasUnpublishedChanges({ ...working, dateOverride: "2025-04-01" }, live), true);
+});
+
+test("a live copy with no projects column compares as an empty list", () => {
+  assert.equal(hasUnpublishedChanges({ ...working, projectIds: [] }, { ...live, projectIds: null }), false);
+});
+
+import { isUniqueViolation, lockSlug, planPublish, validatePublish } from "./postState.ts";
+
+const ctx = { slugTaken: false, authorIds: ["kartikay"], projectIds: ["cruxio", "other"] };
+const good = {
+  title: "A title",
+  slug: "a-title",
+  description: "A description",
+  body: "Some text\n\n![a chart](https://x/y.webp)",
+  coverUrl: null as string | null,
+  coverAlt: "",
+  authorId: "kartikay",
+  projectIds: ["cruxio"],
+  dateOverride: null as string | null,
+};
+
+test("a complete working copy has no publish problems", () => {
+  assert.deepEqual(validatePublish(good, ctx), {});
+});
+
+test("every problem is listed at once, keyed by field", () => {
+  const problems = validatePublish(
+    {
+      ...good,
+      title: "  ",
+      description: "",
+      body: "",
+      slug: "Not Valid",
+      authorId: "nobody",
+      projectIds: ["cruxio", "ghost"],
+      coverUrl: "https://x/cover.jpg",
+      coverAlt: " ",
+      dateOverride: "2025-02-30",
+    },
+    ctx,
+  );
+  assert.deepEqual(Object.keys(problems).sort(), ["authorId", "body", "coverAlt", "dateOverride", "description", "projectIds", "slug", "title"]);
+  assert.equal(problems.title?.length, 1);
+  assert.equal(problems.projectIds?.[0], "Unknown project: ghost.");
+});
+
+test("a taken slug is a slug problem", () => {
+  assert.deepEqual(validatePublish(good, { ...ctx, slugTaken: true }), { slug: ["Another post already uses this slug."] });
+});
+
+test("an image with no alt text is a body problem, found by parsing the Markdown, not by pattern", () => {
+  const problems = validatePublish({ ...good, body: "![](https://x/a.webp)\n\n![ ](https://x/b.webp)\n\n![fine](https://x/c.webp)\n\n`![](not-an-image)`" }, ctx);
+  assert.deepEqual(problems, { body: ["Image 1 has no alt text.", "Image 2 has no alt text."] });
+});
+
+test("a reference-style image with no alt text is caught too", () => {
+  assert.deepEqual(validatePublish({ ...good, body: "![][pic]\n\n[pic]: https://x/a.webp" }, ctx), { body: ["Image 1 has no alt text."] });
+});
+
+test("a cover with alt text, or no cover, is fine", () => {
+  assert.deepEqual(validatePublish({ ...good, coverUrl: "https://x/c.jpg", coverAlt: "A cover" }, ctx), {});
+});
+
+test("a real date override is fine", () => {
+  assert.deepEqual(validatePublish({ ...good, dateOverride: "2025-02-28" }, ctx), {});
+});
+
+const NOW = new Date("2026-12-12T10:00:00Z");
+const pctx = { ...ctx, now: NOW, today: "2026-12-12" };
+const draftRow = { slug: "a-title", firstPublishedAt: null, date: null, draft: good };
+
+test("first publish sets firstPublishedAt to now and the date to today", () => {
+  const plan = planPublish(draftRow, pctx);
+  assert.equal(plan.ok, true);
+  if (!plan.ok) return;
+  assert.deepEqual(plan.live, { ...live2(good), slug: "a-title", date: "2026-12-12", firstPublishedAt: NOW });
+});
+
+function live2(f: typeof good) {
+  return {
+    title: f.title,
+    description: f.description,
+    bodyMarkdown: f.body,
+    coverUrl: f.coverUrl,
+    coverAlt: f.coverAlt,
+    authorId: f.authorId,
+    projectIds: f.projectIds,
+  };
+}
+
+test("first publish uses the date override when there is one", () => {
+  const plan = planPublish({ ...draftRow, draft: { ...good, dateOverride: "2025-01-02" } }, pctx);
+  assert.equal(plan.ok && plan.live.date, "2025-01-02");
+});
+
+test("first publish takes the slug from the working copy", () => {
+  const plan = planPublish({ ...draftRow, slug: "untitled-ab12", draft: { ...good, slug: "my-post" } }, pctx);
+  assert.equal(plan.ok && plan.live.slug, "my-post");
+});
+
+test("a later publish keeps the first date and firstPublishedAt, even with a new override", () => {
+  const first = new Date("2025-03-04T09:00:00Z");
+  const row = { slug: "a-title", firstPublishedAt: first, date: "2025-03-04", draft: { ...good, body: "changed", dateOverride: "2025-09-09" } };
+  const plan = planPublish(row, pctx);
+  assert.equal(plan.ok, true);
+  if (!plan.ok) return;
+  assert.equal(plan.live.date, "2025-03-04");
+  assert.equal(plan.live.firstPublishedAt, first);
+  assert.equal(plan.live.bodyMarkdown, "changed");
+});
+
+test("republishing an unpublished post that was published before is a later publish", () => {
+  const first = new Date("2025-03-04T09:00:00Z");
+  const plan = planPublish({ slug: "a-title", firstPublishedAt: first, date: "2025-03-04", draft: good }, pctx);
+  assert.equal(plan.ok && plan.live.date, "2025-03-04");
+});
+
+test("slug locked after first publish: publish ignores a different slug in the working copy", () => {
+  const row = { slug: "a-title", firstPublishedAt: new Date("2025-03-04T09:00:00Z"), date: "2025-03-04", draft: { ...good, slug: "sneaky" } };
+  const plan = planPublish(row, { ...pctx, slugTaken: true });
+  assert.equal(plan.ok && plan.live.slug, "a-title");
+});
+
+test("a failed validation returns the problems and no values", () => {
+  assert.deepEqual(planPublish({ ...draftRow, draft: { ...good, description: "" } }, pctx), {
+    ok: false,
+    problems: { description: ["Add a description."] },
+  });
+});
+
+test("slug locked after first publish: autosave keeps draft.slug equal to the row's slug", () => {
+  const fields = { ...good, slug: "sneaky" };
+  assert.equal(lockSlug(fields, { slug: "a-title", firstPublishedAt: new Date("2025-03-04T09:00:00Z") }).slug, "a-title");
+});
+
+test("before first publish the typed slug is kept in the working copy", () => {
+  assert.equal(lockSlug({ ...good, slug: "typed" }, { slug: "untitled-ab12", firstPublishedAt: null }).slug, "typed");
+});
+
+test("a Postgres unique violation is recognised, directly or wrapped", () => {
+  assert.equal(isUniqueViolation({ code: "23505" }), true);
+  assert.equal(isUniqueViolation({ message: "Failed query", cause: { code: "23505" } }), true);
+  assert.equal(isUniqueViolation({ code: "22001" }), false);
+  assert.equal(isUniqueViolation(null), false);
+});

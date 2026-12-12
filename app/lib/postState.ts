@@ -1,3 +1,7 @@
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+import { visit } from "unist-util-visit";
+import { isRealDate } from "./realDate.ts";
 import { isValidSlug, slugify } from "./slug.ts";
 
 export type SlugProblem = "invalid" | "taken";
@@ -75,4 +79,147 @@ const sameFields = (a: Fields, b: Fields) =>
  */
 export function findOwnWrite<T extends Fields>(attempts: readonly T[], stored: Fields): T | null {
   return attempts.find((a) => sameFields(a, stored)) ?? null;
+}
+
+export type PostStatus = "draft" | "published";
+export type PostAction = "publish" | "publishChanges" | "discard" | "unpublish" | "delete";
+
+/** What the editor offers, by state. Delete is for drafts only: a published post is unpublished first. */
+export function allowedActions(status: PostStatus, hasChanges: boolean): PostAction[] {
+  if (status === "draft") return ["publish", "delete"];
+  return hasChanges ? ["publishChanges", "discard", "unpublish"] : ["unpublish"];
+}
+
+/** The live columns of a post, as stored (all null before the first publish). */
+export type LiveCopy = {
+  title: string | null;
+  slug: string;
+  description: string | null;
+  bodyMarkdown: string | null;
+  coverUrl: string | null;
+  coverAlt: string | null;
+  authorId: string | null;
+  projectIds: string[] | null;
+  date: string | null;
+};
+
+/**
+ * Does the working copy differ from what readers get? Field by field. A null date override means
+ * "the publish date", so it never counts (imported posts have one); a set override is a change only
+ * when it isn't the live date. A live copy that was never written always differs.
+ */
+export function hasUnpublishedChanges(working: Fields, live: LiveCopy): boolean {
+  if (live.title === null) return true;
+  const liveProjects = live.projectIds ?? [];
+  return !(
+    working.title === live.title &&
+    working.slug === live.slug &&
+    working.description === (live.description ?? "") &&
+    working.body === (live.bodyMarkdown ?? "") &&
+    working.coverUrl === live.coverUrl &&
+    working.coverAlt === (live.coverAlt ?? "") &&
+    working.authorId === live.authorId &&
+    working.projectIds.length === liveProjects.length &&
+    working.projectIds.every((id, i) => id === liveProjects[i]) &&
+    (working.dateOverride === null || working.dateOverride === live.date)
+  );
+}
+
+export type PublishProblems = Partial<Record<keyof Fields, string[]>>;
+
+/** Alt-less images in the Markdown, by parsing it (so code samples that look like images don't count). */
+function imagesWithoutAlt(markdown: string): number[] {
+  const tree = unified().use(remarkParse).parse(markdown);
+  const missing: number[] = [];
+  let n = 0;
+  visit(tree, (node) => {
+    if (node.type !== "image" && node.type !== "imageReference") return;
+    n += 1;
+    if (!node.alt?.trim()) missing.push(n);
+  });
+  return missing;
+}
+
+/**
+ * Everything wrong with a working copy that would stop it being published, all at once, keyed by
+ * the field it belongs to. Empty means publishable.
+ */
+export function validatePublish(
+  fields: Fields,
+  ctx: { slugTaken: boolean; authorIds: readonly string[]; projectIds: readonly string[] },
+): PublishProblems {
+  const problems: PublishProblems = {};
+  const add = (field: keyof Fields, message: string) => (problems[field] ??= []).push(message);
+  if (!fields.title.trim()) add("title", "Add a title.");
+  if (!fields.description.trim()) add("description", "Add a description.");
+  if (!fields.body.trim()) add("body", "Write something in the body.");
+  else for (const n of imagesWithoutAlt(fields.body)) add("body", `Image ${n} has no alt text.`);
+  if (!isValidSlug(fields.slug)) add("slug", "Use lowercase letters, numbers and single hyphens, up to 80 characters.");
+  else if (ctx.slugTaken) add("slug", "Another post already uses this slug.");
+  if (!ctx.authorIds.includes(fields.authorId)) add("authorId", "Choose an author.");
+  for (const id of fields.projectIds) if (!ctx.projectIds.includes(id)) add("projectIds", `Unknown project: ${id}.`);
+  if (fields.coverUrl && !fields.coverAlt.trim()) add("coverAlt", "Describe the cover image.");
+  if (fields.dateOverride !== null && !isRealDate(fields.dateOverride)) add("dateOverride", "Use a real date, like 2026-12-12.");
+  return problems;
+}
+
+export type PublishPlan =
+  | { ok: false; problems: PublishProblems }
+  | {
+      ok: true;
+      /** The live columns to write, except the rendered `bodyHtml` and `readingMinutes`. */
+      live: {
+        slug: string;
+        title: string;
+        description: string;
+        bodyMarkdown: string;
+        coverUrl: string | null;
+        coverAlt: string;
+        authorId: string;
+        projectIds: string[];
+        date: string;
+        firstPublishedAt: Date;
+      };
+    };
+
+/**
+ * Publish (a draft) or publish changes (a published post): validate the working copy, then say what
+ * the live copy becomes. The first time, `firstPublishedAt` is `now` and `date` the override or
+ * `today`; after that both are kept, and the slug stays the row's whatever the working copy says.
+ */
+export function planPublish(
+  row: { slug: string; firstPublishedAt: Date | null; date: string | null; draft: Fields },
+  ctx: { now: Date; today: string; slugTaken: boolean; authorIds: readonly string[]; projectIds: readonly string[] },
+): PublishPlan {
+  const { draft } = row;
+  const locked = row.firstPublishedAt !== null;
+  const slug = locked ? row.slug : draft.slug;
+  const problems = validatePublish({ ...draft, slug }, { ...ctx, slugTaken: !locked && ctx.slugTaken });
+  if (Object.keys(problems).length > 0) return { ok: false, problems };
+  return {
+    ok: true,
+    live: {
+      slug,
+      title: draft.title,
+      description: draft.description,
+      bodyMarkdown: draft.body,
+      coverUrl: draft.coverUrl,
+      coverAlt: draft.coverAlt,
+      authorId: draft.authorId,
+      projectIds: draft.projectIds,
+      date: locked ? (row.date ?? draft.dateOverride ?? ctx.today) : (draft.dateOverride ?? ctx.today),
+      firstPublishedAt: row.firstPublishedAt ?? ctx.now,
+    },
+  };
+}
+
+/** Once first published the slug is the row's: whatever the request says, the working copy keeps it. */
+export function lockSlug(fields: Fields, current: { slug: string; firstPublishedAt: Date | null }): Fields {
+  return current.firstPublishedAt ? { ...fields, slug: current.slug } : fields;
+}
+
+/** A Postgres unique-constraint error (code 23505), whether the driver or Drizzle's wrapper threw it. */
+export function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: unknown; cause?: { code?: unknown } } | null;
+  return e?.code === "23505" || e?.cause?.code === "23505";
 }
