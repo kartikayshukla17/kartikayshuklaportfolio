@@ -8,6 +8,7 @@ import {
   imageSizeFromUrl,
   inlineImagePathname,
   isAllowedUploadPathname,
+  sourceFileProblem,
 } from "./uploads.ts";
 
 const ID = "0b9f6a52-4c1e-4f0e-9d0a-7f3c2d1e8a11";
@@ -87,4 +88,18 @@ test("imageSizeFromUrl gives null for anything else", () => {
   assert.equal(imageSizeFromUrl("https://abc123.public.blob.vercel-storage.com/avatars/x.webp"), null);
   assert.equal(imageSizeFromUrl("not a url"), null);
   assert.equal(imageSizeFromUrl(`https://h.example/posts/${ID}/0x800-aB3dE5gH7k.webp`), null);
+});
+
+test("sourceFileProblem refuses a file that isn't an image", () => {
+  assert.equal(sourceFileProblem({ type: "application/pdf", size: 1000 }), "That file isn’t an image");
+});
+
+test("sourceFileProblem refuses an original over 5 MB, and says so", () => {
+  assert.equal(sourceFileProblem({ type: "image/jpeg", size: 6 * 1024 * 1024 }), "That image is over 5 MB. Pick a smaller one");
+});
+
+test("sourceFileProblem lets 5 MB exactly, an image, and an unnamed type (HEIC) through", () => {
+  assert.equal(sourceFileProblem({ type: "image/png", size: 5242880 }), null);
+  assert.equal(sourceFileProblem({ type: "image/heic", size: 1000 }), null);
+  assert.equal(sourceFileProblem({ type: "", size: 1000 }), null);
 });

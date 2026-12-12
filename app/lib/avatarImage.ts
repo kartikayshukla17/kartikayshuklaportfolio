@@ -22,6 +22,19 @@ function encode(canvas: HTMLCanvasElement, type: string): Promise<Blob | null> {
 }
 
 /**
+ * Browser only. The canvas as WebP at 0.85, or as JPEG where the browser hands back something else
+ * for WebP (Safari returns a PNG). The blob's `type` says which. Throws "encode-failed" when
+ * neither works. Shared with post pictures (postImage.ts).
+ */
+export async function encodeWebpOrJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  const webp = await encode(canvas, "image/webp");
+  if (webp?.type === "image/webp") return webp;
+  const jpeg = await encode(canvas, "image/jpeg");
+  if (jpeg?.type === "image/jpeg") return jpeg;
+  throw new Error("encode-failed");
+}
+
+/**
  * Browser only. Decodes `file`, crops it to a centred square and redraws it at 256×256 as WebP,
  * or as JPEG where the browser hands back something else for WebP (Safari returns a PNG). The
  * blob's `type` says which; name the upload with avatarExtension(blob.type). Throws "not-an-image"
@@ -52,11 +65,7 @@ export async function toAvatarImage(file: File): Promise<Blob> {
     ctx.fillRect(0, 0, AVATAR_PX, AVATAR_PX);
     ctx.drawImage(bitmap, sx, sy, size, size, 0, 0, AVATAR_PX, AVATAR_PX);
 
-    const webp = await encode(canvas, "image/webp");
-    if (webp?.type === "image/webp") return webp;
-    const jpeg = await encode(canvas, "image/jpeg");
-    if (jpeg?.type === "image/jpeg") return jpeg;
-    throw new Error("encode-failed");
+    return await encodeWebpOrJpeg(canvas);
   } finally {
     bitmap.close();
   }

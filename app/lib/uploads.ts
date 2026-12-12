@@ -61,3 +61,14 @@ export function imageSizeFromUrl(src: string): { width: number; height: number }
   const m = /^\/posts\/[^/]+\/([^/]+)$/.exec(pathname);
   return m ? sizeFromFile(m[1]) : null;
 }
+
+/**
+ * The checks made on a picked file before anything is decoded: an image (an empty type gets
+ * through, since some browsers leave it blank for HEIC and the decode decides), and at most
+ * MAX_SOURCE_BYTES. The message to show, or null.
+ */
+export function sourceFileProblem(file: { type: string; size: number }): string | null {
+  if (file.type !== "" && !file.type.startsWith("image/")) return "That file isn’t an image";
+  if (file.size > MAX_SOURCE_BYTES) return "That image is over 5 MB. Pick a smaller one";
+  return null;
+}
