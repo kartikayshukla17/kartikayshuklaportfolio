@@ -697,12 +697,27 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   font-family: var(--mono);
   font-size: 0.875em;
 }
+/* width/height come from the file name (markdown.ts), so the box is reserved before the image
+   loads: max-width shrinks it on a narrow screen and height:auto keeps the ratio. */
+.post__body figure { margin: 1.8em 0; }
 .post__body img {
-  margin-top: 1.4em;
-  width: 100%;
+  display: block;
+  max-width: 100%;
+  height: auto;
   border-radius: var(--r-sm);
   outline: 1px solid var(--image-outline);
   outline-offset: -1px;
+}
+/* A picture in the middle of a line of text, not a figure. */
+.post__body p img { display: inline; margin-top: 0; }
+.post__body figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* a .btn--secondary: the press, hover and busy cursor come from there */
