@@ -7,6 +7,7 @@ import { projects as allProjects, type Project } from "~/data/projects";
 import { renderMarkdown } from "./markdown";
 import { resolveAuthor, resolveProjects, type Post } from "./posts";
 import {
+  discardChanges,
   hasUnpublishedChanges,
   isUniqueViolation,
   lockSlug,
@@ -346,4 +347,56 @@ export async function deleteDraftPost(id: string): Promise<"ok" | "not-found" | 
     db.delete(posts).where(and(eq(posts.id, id), ne(posts.status, "published"))),
   ]);
   return "ok";
+}
+
+export type DiscardResult =
+  | { kind: "not-found" }
+  | { kind: "not-allowed"; reason: string }
+  | { kind: "stale" }
+  | { kind: "discarded"; draft: PostFields; draftVersion: number };
+
+/**
+ * Discard changes: reset the working copy to the live copy and bump `draftVersion` (so an editor
+ * with older text can't save it back). Only for a published post that differs from live. The write
+ * is conditional on the version read, so a save landing meanwhile isn't silently thrown away.
+ */
+export async function discardPostChanges(id: string): Promise<DiscardResult> {
+  const db = getDb();
+  const [row] = await db.select().from(posts).where(eq(posts.id, id));
+  if (!row) return { kind: "not-found" };
+  if (row.status !== "published") return { kind: "not-allowed", reason: "This post isn't published." };
+  if (!hasUnpublishedChanges(row.draft, row)) return { kind: "not-allowed", reason: "There are no changes to discard." };
+  const draft = discardChanges(row);
+  const written = await db
+    .update(posts)
+    .set({ draft, draftVersion: row.draftVersion + 1, updatedAt: new Date() })
+    .where(and(eq(posts.id, id), eq(posts.draftVersion, row.draftVersion), eq(posts.status, "published")))
+    .returning({ draftVersion: posts.draftVersion });
+  if (written.length === 0) return { kind: "stale" };
+  return { kind: "discarded", draft, draftVersion: written[0].draftVersion };
+}
+
+/** The id of the post with this slug, whatever its status. */
+export async function getPostIdBySlug(slug: string): Promise<string | null> {
+  const [row] = await getDb().select({ id: posts.id }).from(posts).where(eq(posts.slug, slug));
+  return row?.id ?? null;
+}
+
+/** What the editor needs to know about the live copy, to tell when the working copy differs. */
+export async function getLiveCopy(id: string) {
+  const [row] = await getDb()
+    .select({
+      title: posts.title,
+      slug: posts.slug,
+      description: posts.description,
+      bodyMarkdown: posts.bodyMarkdown,
+      coverUrl: posts.coverUrl,
+      coverAlt: posts.coverAlt,
+      authorId: posts.authorId,
+      projectIds: posts.projectIds,
+      date: posts.date,
+    })
+    .from(posts)
+    .where(eq(posts.id, id));
+  return row ?? null;
 }

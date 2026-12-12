@@ -125,6 +125,25 @@ export function hasUnpublishedChanges(working: Fields, live: LiveCopy): boolean 
   );
 }
 
+/**
+ * Discard changes: the working copy rebuilt from the live columns. The date override is null (the
+ * live date stays), because live alone can't say whether the date was an explicit override.
+ * Only meaningful for a post that has been published (live columns set).
+ */
+export function discardChanges(live: LiveCopy): Fields {
+  return {
+    title: live.title ?? "",
+    slug: live.slug,
+    description: live.description ?? "",
+    body: live.bodyMarkdown ?? "",
+    coverUrl: live.coverUrl,
+    coverAlt: live.coverAlt ?? "",
+    authorId: live.authorId ?? "",
+    projectIds: [...(live.projectIds ?? [])],
+    dateOverride: null,
+  };
+}
+
 export type PublishProblems = Partial<Record<keyof Fields, string[]>>;
 
 /** Alt-less images in the Markdown, by parsing it (so code samples that look like images don't count). */

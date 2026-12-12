@@ -314,3 +314,38 @@ test("a Postgres unique violation is recognised, directly or wrapped", () => {
   assert.equal(isUniqueViolation({ code: "22001" }), false);
   assert.equal(isUniqueViolation(null), false);
 });
+
+// ---- Task 4: discard changes ----
+import { discardChanges } from "./postState.ts";
+
+test("discarding rebuilds the working copy from the live copy, so nothing is left to publish", () => {
+  const edited = { ...working, title: "Typo'd", body: "Other", projectIds: [] };
+  const rebuilt = discardChanges(live);
+  assert.equal(hasUnpublishedChanges(edited, live), true);
+  assert.deepEqual(rebuilt, working);
+  assert.equal(hasUnpublishedChanges(rebuilt, live), false);
+});
+
+test("discard fills the editor's string fields from null live columns and drops the date override", () => {
+  const sparse = { ...live, description: null, bodyMarkdown: null, coverAlt: null, projectIds: null };
+  const rebuilt = discardChanges(sparse);
+  assert.equal(rebuilt.description, "");
+  assert.equal(rebuilt.body, "");
+  assert.equal(rebuilt.coverAlt, "");
+  assert.deepEqual(rebuilt.projectIds, []);
+  assert.equal(rebuilt.dateOverride, null);
+});
+
+test("discard keeps the live slug and copies the cover", () => {
+  const rebuilt = discardChanges({ ...live, slug: "live-slug", coverUrl: "https://x/y.jpg", coverAlt: "A cover" });
+  assert.equal(rebuilt.slug, "live-slug");
+  assert.equal(rebuilt.coverUrl, "https://x/y.jpg");
+  assert.equal(rebuilt.coverAlt, "A cover");
+});
+
+test("discard returns its own project list, not the live array", () => {
+  const ids = ["cruxio"];
+  const rebuilt = discardChanges({ ...live, projectIds: ids });
+  rebuilt.projectIds.push("x");
+  assert.deepEqual(ids, ["cruxio"]);
+});
