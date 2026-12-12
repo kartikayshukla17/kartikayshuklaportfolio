@@ -9,3 +9,7 @@ test("a published post is cached at the CDN for a minute, then served stale for 
 test("a not-found post is never cached, so a post published a moment later isn't hidden", () => {
   assert.equal(cacheControl("not-found"), "no-store");
 });
+
+test("a draft shown to the admin is private and never stored", () => {
+  assert.equal(cacheControl("draft-as-admin"), "private, no-store");
+});
