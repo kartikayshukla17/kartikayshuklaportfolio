@@ -29,3 +29,73 @@ export function toggleH2(text: string, start: number, end: number): TextEdit {
     selectionEnd: end + H2.length,
   };
 }
+
+const UPLOAD_LABEL = "Uploading image…";
+
+/** The placeholder for one running upload. The id makes it unique, so it can be found again wherever the text has moved to. */
+function uploadMarker(id: string): string {
+  return `![${UPLOAD_LABEL}](#upload-${id})`;
+}
+
+const countLeading = (s: string) => /^\n*/.exec(s)![0].length;
+const countTrailing = (s: string) => /\n*$/.exec(s)![0].length;
+
+/**
+ * Puts the upload marker in a paragraph of its own after the selection (an image only becomes a
+ * figure when it is alone), and leaves the caret on the line after it, so typing carries on.
+ */
+export function insertUploadMarker(text: string, start: number, end: number, id: string): TextEdit {
+  const before = text.slice(0, end);
+  const after = text.slice(end);
+  const lead = before === "" ? "" : "\n".repeat(Math.max(0, 2 - countTrailing(before)));
+  const trail = "\n".repeat(Math.max(0, 2 - countLeading(after)));
+  const marker = uploadMarker(id);
+  const caret = before.length + lead.length + marker.length + 2;
+  return { text: before + lead + marker + trail + after, selectionStart: caret, selectionEnd: caret };
+}
+
+/** Replaces text[from, to) and keeps a selection pointing at the same words. */
+function replaceRange(text: string, from: number, to: number, replacement: string, selStart: number, selEnd: number): TextEdit {
+  const delta = replacement.length - (to - from);
+  const map = (pos: number) => (pos <= from ? pos : pos >= to ? pos + delta : from + replacement.length);
+  return { text: text.slice(0, from) + replacement + text.slice(to), selectionStart: map(selStart), selectionEnd: map(selEnd) };
+}
+
+/** Markdown-escapes `[`, `]` and `\` in alt text. */
+const escapeAlt = (s: string) => s.replace(/[\\[\]]/g, "\\$&");
+const escapeTitle = (s: string) => s.replace(/[\\"]/g, "\\$&");
+
+/**
+ * Swaps the marker for `![alt](url "caption")` (no title when the caption is empty). Found by its
+ * id, not by position, because the writer may have kept typing. Null when the marker is gone.
+ */
+export function resolveUploadMarker(
+  text: string,
+  id: string,
+  alt: string,
+  caption: string,
+  url: string,
+  selStart: number,
+  selEnd: number,
+): TextEdit | null {
+  const marker = uploadMarker(id);
+  const i = text.indexOf(marker);
+  if (i === -1) return null;
+  const title = caption.trim();
+  const image = `![${escapeAlt(alt.trim())}](${url}${title ? ` "${escapeTitle(title)}"` : ""})`;
+  return replaceRange(text, i, i + marker.length, image, selStart, selEnd);
+}
+
+/** Takes the marker out, and the blank lines that padded it, leaving the text around it as it was. */
+export function removeUploadMarker(text: string, id: string, selStart: number, selEnd: number): TextEdit {
+  const marker = uploadMarker(id);
+  const i = text.indexOf(marker);
+  if (i === -1) return { text, selectionStart: selStart, selectionEnd: selEnd };
+  const before = text.slice(0, i);
+  const after = text.slice(i + marker.length);
+  const trailing = countTrailing(before);
+  const leading = countLeading(after);
+  // At the very start nothing should be left; elsewhere keep one blank line between the neighbours.
+  const strip = before === "" ? leading : after === "" ? 0 : Math.max(0, Math.min(leading, trailing + leading - 2));
+  return replaceRange(text, i, i + marker.length + strip, "", selStart, selEnd);
+}
