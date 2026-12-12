@@ -140,5 +140,20 @@ export function useAutosave(postId: string, fields: PostFields, initialVersion: 
     return !isDirty();
   }, [save]);
 
-  return { status, slugProblem, flush: () => void save(), flushAndWait };
+  /**
+   * The server replaced the working copy (Discard changes): adopt its text and version as the saved
+   * state, so the old text isn't saved back and the next save carries the new version.
+   */
+  const reset = useCallback((next: PostFields, nextVersion: number) => {
+    clearTimeout(timer.current);
+    savedJson.current = JSON.stringify(next);
+    version.current = nextVersion;
+    stopped.current = false;
+    attempts.current = 0;
+    unknown.current = [];
+    setSlugProblem(null);
+    setStatus("saved");
+  }, []);
+
+  return { status, slugProblem, flush: () => void save(), flushAndWait, reset };
 }

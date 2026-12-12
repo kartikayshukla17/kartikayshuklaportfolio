@@ -6,7 +6,7 @@ import type { PostFields } from "~/db/schema";
 import { useAutosave, type SaveStatus } from "~/hooks/useAutosave";
 import { insertLink, toggleH2, type TextEdit } from "~/lib/editorText";
 import { renderMarkdown } from "~/lib/markdown";
-import { allowedActions, startsAsTouched, type PostStatus, type PublishProblems } from "~/lib/postState";
+import { allowedActions, hasUnpublishedChanges, startsAsTouched, type LiveCopy, type PostStatus, type PublishProblems } from "~/lib/postState";
 import { isValidSlug, slugify } from "~/lib/slug";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Input } from "./Input";
@@ -32,6 +32,8 @@ type Props = {
   slugLocked: boolean;
   /** What deleting a draft takes with it. */
   counts: { likes: number; comments: number };
+  /** The live columns of a published post, to tell when the working copy differs; null for a draft. */
+  live: LiveCopy | null;
 };
 
 const FIELD_LABELS: Record<keyof PublishProblems, string> = {
@@ -46,11 +48,11 @@ const FIELD_LABELS: Record<keyof PublishProblems, string> = {
   dateOverride: "Date",
 };
 
-type Dialog = "publish" | "unpublish" | "delete" | null;
+type Dialog = "publish" | "publishChanges" | "discard" | "unpublish" | "delete" | null;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** The post editor: fields, a plain Markdown textarea, a live preview, and autosave. Admin chunks only. */
-export function PostEditor({ postId, initial, draftVersion, status: postStatus, slugLocked, counts }: Props) {
+export function PostEditor({ postId, initial, draftVersion, status: postStatus, slugLocked, counts, live }: Props) {
   const [title, setTitle] = useState(initial.title);
   const [slug, setSlug] = useState(initial.slug);
   const [slugTouched, setSlugTouched] = useState(() => startsAsTouched(initial.title, initial.slug));
@@ -59,6 +61,7 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
   const [authorId, setAuthorId] = useState(initial.authorId);
   const [projectIds, setProjectIds] = useState(initial.projectIds);
   const [dateOverride, setDateOverride] = useState(initial.dateOverride);
+  const [cover, setCover] = useState({ url: initial.coverUrl, alt: initial.coverAlt });
   const [tab, setTab] = useState<"write" | "preview">("write");
 
   const fields: PostFields = {
@@ -66,13 +69,13 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
     slug,
     description,
     body,
-    coverUrl: initial.coverUrl,
-    coverAlt: initial.coverAlt,
+    coverUrl: cover.url,
+    coverAlt: cover.alt,
     authorId,
     projectIds,
     dateOverride,
   };
-  const { status, slugProblem, flush, flushAndWait } = useAutosave(postId, fields, draftVersion);
+  const { status, slugProblem, flush, flushAndWait, reset } = useAutosave(postId, fields, draftVersion);
 
   const localSlugProblem = !slugLocked && !isValidSlug(slug) ? "invalid" : null;
   const shownProblem = localSlugProblem ?? (slugLocked ? null : slugProblem);
@@ -89,6 +92,23 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
       const auto = slugify(next);
       if (auto) setSlug(auto);
     }
+  }
+
+  const hasChanges = postStatus === "published" && live !== null && hasUnpublishedChanges(fields, live);
+
+  /** The server replaced the working copy (Discard): show it, and tell autosave it's the saved state. */
+  function adopt(next: PostFields, version: number) {
+    setTitle(next.title);
+    setSlug(next.slug);
+    setSlugTouched(startsAsTouched(next.title, next.slug));
+    setDescription(next.description);
+    setBody(next.body);
+    setPreviewHtml(renderMarkdown(next.body).html);
+    setCover({ url: next.coverUrl, alt: next.coverAlt });
+    setAuthorId(next.authorId);
+    setProjectIds(next.projectIds);
+    setDateOverride(next.dateOverride);
+    reset(next, version);
   }
 
   // Preview: debounced, rendered by the same function publishing uses.
@@ -123,20 +143,25 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [problems, setProblems] = useState<PublishProblems | null>(null);
-  const triggers = { publish: useRef<HTMLButtonElement>(null), unpublish: useRef<HTMLButtonElement>(null), delete: useRef<HTMLButtonElement>(null) };
+  const triggers = {
+    publish: useRef<HTMLButtonElement>(null),
+    publishChanges: useRef<HTMLButtonElement>(null),
+    discard: useRef<HTMLButtonElement>(null),
+    unpublish: useRef<HTMLButtonElement>(null), delete: useRef<HTMLButtonElement>(null),
+  };
   const statusLabel = useRef<HTMLSpanElement>(null);
 
   // A problem is about the text it was found in: once anything is edited, the list is out of date.
   const editedJson = JSON.stringify(fields);
   useEffect(() => setProblems(null), [editedJson]);
 
-  // The button that was pressed is gone after a publish or unpublish: put focus on the new state.
-  const firstStatus = useRef(postStatus);
+  // The button that was pressed is gone once its action lands (the state changes): put focus on the new state.
+  const refocusStatus = useRef(false);
   useEffect(() => {
-    if (firstStatus.current === postStatus) return;
-    firstStatus.current = postStatus;
+    if (!refocusStatus.current) return;
+    refocusStatus.current = false;
     statusLabel.current?.focus();
-  }, [postStatus]);
+  }, [postStatus, hasChanges]);
 
   function problemText(field: keyof PublishProblems) {
     return problems?.[field]?.join(" ");
@@ -151,16 +176,25 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
   async function call(url: string, method: "POST" | "DELETE") {
     try {
       const res = await fetch(url, { method });
-      return { res, body: (await res.json().catch(() => null)) as { error?: string; problems?: PublishProblems } | null };
+      return { res, body: (await res.json().catch(() => null)) as { error?: string; problems?: PublishProblems; draft?: PostFields; draftVersion?: number } | null };
     } catch {
       return null;
     }
   }
 
-  async function publish() {
+  /** One confirmed action: busy while it runs, any earlier dialog error cleared. */
+  async function runAction(run: () => Promise<void>) {
     setBusy(true);
     setDialogError(null);
     try {
+      await run();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const publish = () =>
+    runAction(async () => {
       // What's on screen goes first: publish copies the saved working copy.
       if (!(await flushAndWait())) {
         setDialogError("Couldn’t save your latest changes, so nothing was published. Try again once it says Saved.");
@@ -175,41 +209,44 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
         setDialogError(out.body?.error ?? "Couldn’t publish. Try again.");
       } else {
         setDialog(null);
+        refocusStatus.current = true;
         void revalidator.revalidate();
       }
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
-  async function unpublish() {
-    setBusy(true);
-    setDialogError(null);
-    try {
+  const unpublish = () =>
+    runAction(async () => {
       const out = await call(`/api/admin/posts/${postId}/unpublish`, "POST");
       if (!out) return setDialogError("Couldn’t reach the server. It’s still published; try again.");
       if (!out.res.ok) return setDialogError(out.body?.error ?? "Couldn’t unpublish. Try again.");
       setDialog(null);
+      refocusStatus.current = true;
       void revalidator.revalidate();
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
-  async function remove() {
-    setBusy(true);
-    setDialogError(null);
-    try {
+  const remove = () =>
+    runAction(async () => {
       const out = await call(`/api/admin/posts/${postId}`, "DELETE");
       if (!out) return setDialogError("Couldn’t reach the server. Nothing was deleted; try again.");
       if (!out.res.ok) return setDialogError(out.body?.error ?? "Couldn’t delete. Try again.");
       void navigate("/admin/posts");
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
-  const actions = allowedActions(postStatus, false);
+  const discard = () =>
+    runAction(async () => {
+      // Let any save in flight land first, so the discard isn't followed by a stale write.
+      await flushAndWait();
+      const out = await call(`/api/admin/posts/${postId}/discard`, "POST");
+      if (!out) return setDialogError("Couldn’t reach the server. Nothing was discarded; try again.");
+      if (!out.res.ok || !out.body?.draft || typeof out.body.draftVersion !== "number") {
+        return setDialogError(out.body?.error ?? "Couldn’t discard. Try again.");
+      }
+      adopt(out.body.draft, out.body.draftVersion);
+      setDialog(null);
+      refocusStatus.current = true;
+    });
+
+  const actions = allowedActions(postStatus, hasChanges);
   const problemList = problems ? (Object.entries(problems) as [keyof PublishProblems, string[]][]) : [];
 
   const ids = { tabWrite: useId(), tabPreview: useId(), panelWrite: useId(), panelPreview: useId() };
@@ -232,6 +269,7 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
           )}
           <span className="post__meta" ref={statusLabel} tabIndex={-1}>
             {postStatus === "published" ? "Published" : "Draft"}
+            {hasChanges && " · Unpublished changes"}
           </span>
           <div className="editor__actions">
             {actions.includes("delete") && (
@@ -243,6 +281,16 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
               <PrimaryButton ref={triggers.publish} disabled={conflict} onClick={() => openDialog("publish")}>
                 Publish
               </PrimaryButton>
+            )}
+            {actions.includes("publishChanges") && (
+              <PrimaryButton ref={triggers.publishChanges} disabled={conflict} onClick={() => openDialog("publishChanges")}>
+                Publish changes
+              </PrimaryButton>
+            )}
+            {actions.includes("discard") && (
+              <button ref={triggers.discard} type="button" className="btn btn--secondary" disabled={conflict} onClick={() => openDialog("discard")}>
+                Discard changes
+              </button>
             )}
             {actions.includes("unpublish") && (
               <button ref={triggers.unpublish} type="button" className="btn btn--secondary" onClick={() => openDialog("unpublish")}>
@@ -411,6 +459,31 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
         returnFocusRef={triggers.publish}
       >
         <p>It goes live at /blog/{slug} for everyone, within about a minute. Anything unsaved is saved first.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={dialog === "publishChanges"}
+        title="Publish your changes?"
+        confirmLabel="Publish changes"
+        busy={busy}
+        error={dialog === "publishChanges" ? dialogError : null}
+        onConfirm={() => void publish()}
+        onClose={() => setDialog(null)}
+        returnFocusRef={triggers.publishChanges}
+      >
+        <p>Readers get the new version of /blog/{slug} within about a minute. The date stays as it is. Anything unsaved is saved first.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={dialog === "discard"}
+        title="Discard your changes?"
+        confirmLabel="Discard changes"
+        danger
+        busy={busy}
+        error={dialog === "discard" ? dialogError : null}
+        onConfirm={() => void discard()}
+        onClose={() => setDialog(null)}
+        returnFocusRef={triggers.discard}
+      >
+        <p>This throws away everything you changed since it was last published, and brings back the live text. It can’t be undone.</p>
       </ConfirmDialog>
       <ConfirmDialog
         open={dialog === "unpublish"}
