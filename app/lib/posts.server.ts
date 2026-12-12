@@ -1,11 +1,21 @@
 import * as Sentry from "@sentry/react-router";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { getDb } from "~/db/client";
-import { posts, type PostFields } from "~/db/schema";
-import { DEFAULT_AUTHOR_ID, type Author } from "~/data/authors";
-import type { Project } from "~/data/projects";
+import { comments, likes, postEmailSends, posts, type PostFields } from "~/db/schema";
+import { authors, DEFAULT_AUTHOR_ID, type Author } from "~/data/authors";
+import { projects as allProjects, type Project } from "~/data/projects";
+import { renderMarkdown } from "./markdown";
 import { resolveAuthor, resolveProjects, type Post } from "./posts";
-import { planAutosave, untitledSlug, type SlugProblem } from "./postState";
+import {
+  hasUnpublishedChanges,
+  isUniqueViolation,
+  lockSlug,
+  planAutosave,
+  planPublish,
+  untitledSlug,
+  type PublishProblems,
+  type SlugProblem,
+} from "./postState";
 
 export type PublishedPost = Post & {
   author: Author;
@@ -157,6 +167,8 @@ export async function listPostsForAdmin(): Promise<AdminListRow[]> {
       title: posts.title,
       description: posts.description,
       bodyMarkdown: posts.bodyMarkdown,
+      coverUrl: posts.coverUrl,
+      coverAlt: posts.coverAlt,
       authorId: posts.authorId,
       projectIds: posts.projectIds,
       date: posts.date,
@@ -171,41 +183,40 @@ export async function listPostsForAdmin(): Promise<AdminListRow[]> {
     title: r.draft.title || r.title || "Untitled",
     date: r.date,
     updatedAt: r.updatedAt,
-    // Same fields publish copies; Task 3 moves this comparison into postState.ts.
-    hasChanges:
-      r.status === "published" &&
-      (r.draft.title !== r.title ||
-        r.draft.description !== r.description ||
-        r.draft.body !== r.bodyMarkdown ||
-        r.draft.slug !== r.slug ||
-        r.draft.authorId !== r.authorId ||
-        r.draft.projectIds.join(",") !== (r.projectIds ?? []).join(",")),
+    hasChanges: r.status === "published" && hasUnpublishedChanges(r.draft, r),
   }));
 }
 
 export async function createDraftPost(): Promise<string> {
   const id = crypto.randomUUID();
-  const random = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
-  const slug = untitledSlug(random);
-  await getDb()
-    .insert(posts)
-    .values({
-      id,
-      slug,
-      status: "draft",
-      draft: {
-        title: "",
-        slug,
-        description: "",
-        body: "",
-        coverUrl: null,
-        coverAlt: "",
-        authorId: DEFAULT_AUTHOR_ID,
-        projectIds: [],
-        dateOverride: null,
-      },
-    });
-  return id;
+  // Four random characters can collide with another untitled post: try a new suffix (almost always once).
+  for (let attempt = 0; ; attempt++) {
+    const random = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+    const slug = untitledSlug(random);
+    try {
+      await getDb()
+        .insert(posts)
+        .values({
+          id,
+          slug,
+          status: "draft",
+          draft: {
+            title: "",
+            slug,
+            description: "",
+            body: "",
+            coverUrl: null,
+            coverAlt: "",
+            authorId: DEFAULT_AUTHOR_ID,
+            projectIds: [],
+            dateOverride: null,
+          },
+        });
+      return id;
+    } catch (err) {
+      if (!isUniqueViolation(err) || attempt >= 4) throw err;
+    }
+  }
 }
 
 /**
@@ -214,12 +225,14 @@ export async function createDraftPost(): Promise<string> {
  */
 export async function autosavePost(
   id: string,
-  fields: PostFields,
+  typedFields: PostFields,
   sentVersion: number,
 ): Promise<{ kind: "not-found" } | { kind: "stale"; draftVersion: number; draft: PostFields } | { kind: "saved"; draftVersion: number; slugProblem: SlugProblem | null }> {
   const db = getDb();
   const current = await getPostForAdmin(id);
   if (!current) return { kind: "not-found" };
+  // Once first published the slug is the row's, whatever the request carries.
+  const fields = lockSlug(typedFields, current);
   const [owner] = await db.select({ id: posts.id }).from(posts).where(eq(posts.slug, fields.slug));
   const plan = planAutosave({ current, sentVersion, typedSlug: fields.slug, slugOwnerId: owner?.id ?? null });
   if (plan.kind === "stale") return { kind: "stale", draftVersion: current.draftVersion, draft: current.draft };
@@ -246,4 +259,91 @@ export async function autosavePost(
     return latest ? { kind: "stale", draftVersion: latest.draftVersion, draft: latest.draft } : { kind: "not-found" };
   }
   return { kind: "saved", draftVersion: rows[0].draftVersion, slugProblem };
+}
+
+/** Likes and comments that go with a post when it's deleted. */
+export async function getEngagementCounts(slug: string): Promise<{ likes: number; comments: number }> {
+  const db = getDb();
+  const [[l], [c]] = await Promise.all([
+    db.select({ n: count() }).from(likes).where(eq(likes.slug, slug)),
+    db.select({ n: count() }).from(comments).where(eq(comments.slug, slug)),
+  ]);
+  return { likes: l.n, comments: c.n };
+}
+
+export type PublishResult =
+  | { kind: "not-found" }
+  | { kind: "not-allowed"; reason: string }
+  | { kind: "invalid"; problems: PublishProblems }
+  | { kind: "stale" }
+  | { kind: "published"; slug: string; date: string };
+
+/**
+ * Publish a draft, or publish changes to a published post: validate, render, and write the live
+ * copy and `status: "published"` in one UPDATE. Conditional on the working copy not having been
+ * edited since it was read, so a save landing mid-publish isn't half-published.
+ */
+export async function publishPost(id: string, now: Date): Promise<PublishResult> {
+  const db = getDb();
+  const [row] = await db.select().from(posts).where(eq(posts.id, id));
+  if (!row) return { kind: "not-found" };
+  if (row.status === "published" && !hasUnpublishedChanges(row.draft, row)) {
+    return { kind: "not-allowed", reason: "There are no changes to publish." };
+  }
+  const [owner] = await db.select({ id: posts.id }).from(posts).where(eq(posts.slug, row.draft.slug));
+  const plan = planPublish(row, {
+    now,
+    today: now.toISOString().slice(0, 10),
+    slugTaken: !!owner && owner.id !== id,
+    authorIds: authors.map((a) => a.id),
+    projectIds: allProjects.map((p) => p.id),
+  });
+  if (!plan.ok) return { kind: "invalid", problems: plan.problems };
+
+  const { html, readingMinutes } = renderMarkdown(plan.live.bodyMarkdown);
+  try {
+    const written = await db
+      .update(posts)
+      .set({ ...plan.live, bodyHtml: html, readingMinutes, status: "published", updatedAt: now })
+      .where(and(eq(posts.id, id), eq(posts.draftVersion, row.draftVersion)))
+      .returning({ id: posts.id });
+    if (written.length === 0) return { kind: "stale" };
+  } catch (err) {
+    // Someone took the slug between the check and the write.
+    if (isUniqueViolation(err)) return { kind: "invalid", problems: { slug: ["Another post already uses this slug."] } };
+    throw err;
+  }
+  return { kind: "published", slug: plan.live.slug, date: plan.live.date };
+}
+
+/** Published → draft. The live copy stays, unserved. */
+export async function unpublishPost(id: string): Promise<"ok" | "not-found" | "not-published"> {
+  const rows = await getDb()
+    .update(posts)
+    .set({ status: "draft", updatedAt: new Date() })
+    .where(and(eq(posts.id, id), eq(posts.status, "published")))
+    .returning({ id: posts.id });
+  if (rows.length > 0) return "ok";
+  return (await getPostForAdmin(id)) ? "not-published" : "not-found";
+}
+
+/**
+ * Delete a draft with its likes, comments and email sends (otherwise a later post reusing the slug
+ * would inherit them). One `db.batch`: Neon's HTTP driver has no interactive transactions, but a
+ * batch runs as a single atomic transaction. Each statement is gated on the post still being a
+ * draft, so a publish landing between the check and the batch deletes nothing.
+ */
+export async function deleteDraftPost(id: string): Promise<"ok" | "not-found" | "published"> {
+  const db = getDb();
+  const post = await getPostForAdmin(id);
+  if (!post) return "not-found";
+  if (post.status !== "draft") return "published";
+  const draftSlug = db.select({ slug: posts.slug }).from(posts).where(and(eq(posts.id, id), ne(posts.status, "published")));
+  await db.batch([
+    db.delete(likes).where(inArray(likes.slug, draftSlug)),
+    db.delete(comments).where(inArray(comments.slug, draftSlug)),
+    db.delete(postEmailSends).where(inArray(postEmailSends.slug, draftSlug)),
+    db.delete(posts).where(and(eq(posts.id, id), ne(posts.status, "published"))),
+  ]);
+  return "ok";
 }

@@ -9,6 +9,8 @@ export default [
   route("admin/posts/new", "routes/admin.posts.new.tsx"),
   route("admin/posts/:id", "routes/admin.posts.$id.tsx"),
   route("api/admin/posts/:id", "routes/api.admin.posts.$id.tsx"),
+  route("api/admin/posts/:id/publish", "routes/api.admin.posts.$id.publish.tsx"),
+  route("api/admin/posts/:id/unpublish", "routes/api.admin.posts.$id.unpublish.tsx"),
   route("privacy", "routes/privacy.tsx"),
   route("api/account", "routes/api.account.tsx"),
   route("api/posts/:slug/like", "routes/api.posts.$slug.like.tsx"),
