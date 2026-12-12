@@ -4,7 +4,7 @@ import type { Route } from "./+types/admin.posts._index";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
 import { PrimaryButton } from "~/components/PrimaryButton";
-import { adminHeaders, requireAdmin } from "~/lib/admin.server";
+import { adminHeaders, adminMethodNotAllowed, requireAdmin } from "~/lib/admin.server";
 import { formatPostDate } from "~/lib/posts";
 import { listPostsForAdmin } from "~/lib/posts.server";
 
@@ -15,6 +15,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     rows.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString() })),
     { headers: adminHeaders },
   );
+}
+
+// No action: a POST here is a 405 for the admin and the usual 404 for anyone else.
+export function action({ request }: Route.ActionArgs) {
+  return adminMethodNotAllowed(request);
 }
 
 export function headers() {

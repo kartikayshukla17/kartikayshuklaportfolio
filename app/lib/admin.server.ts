@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/react-router";
 import { isAdminEmail } from "~/lib/auth";
 import { getAuth } from "~/lib/auth.server";
+import { isSameOrigin } from "~/lib/sameOrigin";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
@@ -29,16 +30,23 @@ export function adminJson(body: unknown, status = 200): Response {
 }
 
 /**
- * Runs an admin endpoint: the admin check first (a 404 for anyone else), then the handler. An
- * uncaught error becomes a 500 that is still `private, no-store`, instead of one with no headers.
+ * Runs an admin endpoint: a request from another origin or from anyone but the admin gets the 404,
+ * then the handler. Everything, the session lookup included, sits inside the try, so an uncaught
+ * error becomes a 500 that is still `private, no-store`, instead of one with no headers.
  */
 export async function adminEndpoint(request: Request, handler: () => Promise<Response>): Promise<Response> {
-  await requireAdmin(request);
   try {
+    if (!isSameOrigin(request)) return adminNotFound();
+    await requireAdmin(request);
     return await handler();
   } catch (err) {
     if (err instanceof Response) throw err;
     Sentry.captureException(err, { tags: { area: "admin-posts" } });
     return adminJson({ error: "Something went wrong" }, 500);
   }
+}
+
+/** For a route that has a loader but no action (or the reverse): the admin gets a 405, anyone else the 404. */
+export function adminMethodNotAllowed(request: Request): Promise<Response> {
+  return adminEndpoint(request, async () => adminJson({ error: "Method not allowed" }, 405));
 }

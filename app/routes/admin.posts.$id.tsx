@@ -4,7 +4,7 @@ import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
 import { PostEditor } from "~/components/PostEditor";
 import { blobStoreHost } from "~/lib/auth";
-import { adminHeaders, adminNotFound, requireAdmin } from "~/lib/admin.server";
+import { adminHeaders, adminMethodNotAllowed, adminNotFound, requireAdmin } from "~/lib/admin.server";
 import { getEngagementCounts, getLiveCopy, getPostForAdmin } from "~/lib/posts.server";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -30,6 +30,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
 }
 
+// No action: a POST here is a 405 for the admin and the usual 404 for anyone else.
+export function action({ request }: Route.ActionArgs) {
+  return adminMethodNotAllowed(request);
+}
+
 export function headers() {
   return adminHeaders;
 }
@@ -43,7 +48,7 @@ export default function EditPost({ loaderData: post }: Route.ComponentProps) {
     <div className="page">
       <Masthead home={false} />
       <main id="top">
-        {/* Keyed by id and version, so Reload (a fresh load) always starts the editor from the server's copy. */}
+        {/* Keyed by id only, so switching posts remounts the editor; Reload (a fresh load) always starts the editor from the server's copy. */}
         <PostEditor
           key={post.id}
           postId={post.id}
