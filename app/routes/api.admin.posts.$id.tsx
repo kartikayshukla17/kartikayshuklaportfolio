@@ -15,7 +15,10 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const result = await autosavePost(params.id, body.fields as PostFields, body.draftVersion);
   if (result.kind === "not-found") return json({ error: "Not found" }, 404);
-  if (result.kind === "stale") return json({ error: "Edited somewhere else" }, 409);
+  // The current copy goes back so the editor can tell its own lost-response write from someone else's.
+  if (result.kind === "stale") {
+    return json({ error: "Edited somewhere else", draftVersion: result.draftVersion, draft: result.draft }, 409);
+  }
   return json({ draftVersion: result.draftVersion, slugProblem: result.slugProblem });
 }
 

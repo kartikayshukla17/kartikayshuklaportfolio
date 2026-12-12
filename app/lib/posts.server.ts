@@ -216,13 +216,13 @@ export async function autosavePost(
   id: string,
   fields: PostFields,
   sentVersion: number,
-): Promise<{ kind: "not-found" } | { kind: "stale" } | { kind: "saved"; draftVersion: number; slugProblem: SlugProblem | null }> {
+): Promise<{ kind: "not-found" } | { kind: "stale"; draftVersion: number; draft: PostFields } | { kind: "saved"; draftVersion: number; slugProblem: SlugProblem | null }> {
   const db = getDb();
   const current = await getPostForAdmin(id);
   if (!current) return { kind: "not-found" };
   const [owner] = await db.select({ id: posts.id }).from(posts).where(eq(posts.slug, fields.slug));
   const plan = planAutosave({ current, sentVersion, typedSlug: fields.slug, slugOwnerId: owner?.id ?? null });
-  if (plan.kind === "stale") return plan;
+  if (plan.kind === "stale") return { kind: "stale", draftVersion: current.draftVersion, draft: current.draft };
 
   const write = (withSlug: boolean) =>
     db
@@ -241,6 +241,9 @@ export async function autosavePost(
     rows = await write(false);
     slugProblem = "taken";
   }
-  if (rows.length === 0) return { kind: "stale" };
+  if (rows.length === 0) {
+    const latest = await getPostForAdmin(id);
+    return latest ? { kind: "stale", draftVersion: latest.draftVersion, draft: latest.draft } : { kind: "not-found" };
+  }
   return { kind: "saved", draftVersion: rows[0].draftVersion, slugProblem };
 }

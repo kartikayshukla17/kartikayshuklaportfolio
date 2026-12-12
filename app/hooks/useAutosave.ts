@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PostFields } from "~/db/schema";
-import type { SlugProblem } from "~/lib/postState";
+import { findOwnWrite, type SlugProblem } from "~/lib/postState";
 
 export type SaveStatus = "saved" | "unsaved" | "saving" | "retrying" | "conflict" | "failed";
 
@@ -23,6 +23,8 @@ export function useAutosave(postId: string, fields: PostFields, initialVersion: 
   const inflight = useRef(false);
   const stopped = useRef(false);
   const attempts = useRef(0);
+  // Sends whose outcome we never saw (network error, unreadable response): the server may have stored them.
+  const unknown = useRef<PostFields[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   latest.current = fields;
 
@@ -44,6 +46,23 @@ export function useAutosave(postId: string, fields: PostFields, initialVersion: 
           keepalive,
         });
         if (res.status === 409) {
+          const current = (await res.json().catch(() => null)) as { draftVersion?: number; draft?: PostFields } | null;
+          const own =
+            current?.draft && typeof current.draftVersion === "number" ? findOwnWrite([...unknown.current, sent], current.draft) : null;
+          if (own && current?.draftVersion !== undefined) {
+            // An earlier send did commit and only its response was lost: carry on from the server's version.
+            version.current = current.draftVersion;
+            savedJson.current = JSON.stringify(own);
+            unknown.current = [];
+            attempts.current = 0;
+            if (isDirty()) {
+              setStatus("unsaved");
+              timer.current = setTimeout(() => void save(), 0);
+            } else {
+              setStatus("saved");
+            }
+            return;
+          }
           stopped.current = true;
           setStatus("conflict");
           return;
@@ -58,6 +77,7 @@ export function useAutosave(postId: string, fields: PostFields, initialVersion: 
         version.current = body.draftVersion;
         savedJson.current = sentJson;
         attempts.current = 0;
+        unknown.current = [];
         setSlugProblem(body.slugProblem);
         if (isDirty()) {
           setStatus("unsaved");
@@ -66,7 +86,9 @@ export function useAutosave(postId: string, fields: PostFields, initialVersion: 
           setStatus("saved");
         }
       } catch {
-        // Network failure or 5xx: keep the text, try again later, a little slower each time.
+        // Network failure, 5xx or an unreadable response: the server may or may not have it. Keep the
+        // text and try again later, a little slower each time; a 409 is then checked against this send.
+        unknown.current = [...unknown.current.slice(-4), sent];
         attempts.current += 1;
         setStatus("retrying");
         timer.current = setTimeout(() => void save(), Math.min(MAX_BACKOFF_MS, 1000 * 2 ** attempts.current));

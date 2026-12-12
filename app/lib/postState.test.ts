@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planAutosave, startsAsTouched, untitledSlug } from "./postState.ts";
+import { findOwnWrite, planAutosave, startsAsTouched, untitledSlug } from "./postState.ts";
 
 const current = { id: "p1", draftVersion: 3, slug: "old-slug", firstPublishedAt: null };
 
@@ -61,4 +61,34 @@ test("startsAsTouched: a slug that differs from the title's and isn't the placeh
   assert.equal(startsAsTouched("Hello World", "my-own"), true);
   assert.equal(startsAsTouched("", "untitled-a1b2"), false);
   assert.equal(startsAsTouched("Hello", "untitled-a1b2"), false);
+});
+
+const mine = {
+  title: "T",
+  slug: "t",
+  description: "d",
+  body: "hello",
+  coverUrl: null,
+  coverAlt: "",
+  authorId: "kartikay",
+  projectIds: ["a", "b"],
+  dateOverride: null,
+};
+
+test("a 409 whose stored draft equals a failed attempt is my own write: adopt the server's version", () => {
+  // The server's jsonb may list keys in another order; only the values matter.
+  const stored = { dateOverride: null, projectIds: ["a", "b"], authorId: "kartikay", coverAlt: "", coverUrl: null, body: "hello", description: "d", slug: "t", title: "T" };
+  assert.deepEqual(findOwnWrite([mine], stored), mine);
+});
+
+test("a 409 whose stored draft matches none of my attempts is a real conflict", () => {
+  assert.equal(findOwnWrite([mine], { ...mine, body: "hello from my phone" }), null);
+  assert.equal(findOwnWrite([mine], { ...mine, projectIds: ["a"] }), null);
+  assert.equal(findOwnWrite([], mine), null);
+});
+
+test("with several attempts, the one the server stored is found", () => {
+  const newer = { ...mine, body: "hello world" };
+  assert.deepEqual(findOwnWrite([mine, newer], { ...mine }), mine);
+  assert.deepEqual(findOwnWrite([mine, newer], { ...newer }), newer);
 });
