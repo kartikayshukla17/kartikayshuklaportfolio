@@ -268,6 +268,8 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
       refocusStatus.current = true;
     });
 
+  // A picture still uploading, or waiting on its alt text, has only a placeholder in the body.
+  const pictureBusy = images.uploading > 0 || images.current !== null;
   const actions = allowedActions(postStatus, hasChanges);
   const problemList = problems ? (Object.entries(problems) as [keyof PublishProblems, string[]][]) : [];
 
@@ -293,6 +295,11 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
             {postStatus === "published" ? "Published" : "Draft"}
             {hasChanges && " · Unpublished changes"}
           </span>
+          {pictureBusy && actions.some((a) => a === "publish" || a === "publishChanges") && (
+            <span className="post__meta" role="status">
+              Publishing waits for the picture
+            </span>
+          )}
           <div className="editor__actions">
             {actions.includes("delete") && (
               <button ref={triggers.delete} type="button" className="btn btn--secondary danger-zone__btn" onClick={() => openDialog("delete")}>
@@ -300,12 +307,12 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
               </button>
             )}
             {actions.includes("publish") && (
-              <PrimaryButton ref={triggers.publish} disabled={conflict} onClick={() => openDialog("publish")}>
+              <PrimaryButton ref={triggers.publish} disabled={conflict || pictureBusy} onClick={() => openDialog("publish")}>
                 Publish
               </PrimaryButton>
             )}
             {actions.includes("publishChanges") && (
-              <PrimaryButton ref={triggers.publishChanges} disabled={conflict} onClick={() => openDialog("publishChanges")}>
+              <PrimaryButton ref={triggers.publishChanges} disabled={conflict || pictureBusy} onClick={() => openDialog("publishChanges")}>
                 Publish changes
               </PrimaryButton>
             )}

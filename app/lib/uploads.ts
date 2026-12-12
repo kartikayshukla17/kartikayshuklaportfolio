@@ -72,3 +72,10 @@ export function sourceFileProblem(file: { type: string; size: number }): string 
   if (file.size > MAX_SOURCE_BYTES) return "That image is over 5 MB. Pick a smaller one";
   return null;
 }
+
+/** An image URL of this shape is the editor's "Uploading image…" placeholder, not a picture. */
+export const UPLOAD_MARKER_URL_PREFIX = "#upload-";
+
+export function isUploadMarkerUrl(url: string): boolean {
+  return url.startsWith(UPLOAD_MARKER_URL_PREFIX);
+}

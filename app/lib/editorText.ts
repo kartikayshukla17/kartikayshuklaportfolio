@@ -1,3 +1,5 @@
+import { UPLOAD_MARKER_URL_PREFIX } from "./uploads.ts";
+
 /** Text edits for the editor's toolbar. Pure: text and selection in, text and selection out. */
 export type TextEdit = { text: string; selectionStart: number; selectionEnd: number };
 
@@ -34,7 +36,7 @@ const UPLOAD_LABEL = "Uploading image…";
 
 /** The placeholder for one running upload. The id makes it unique, so it can be found again wherever the text has moved to. */
 function uploadMarker(id: string): string {
-  return `![${UPLOAD_LABEL}](#upload-${id})`;
+  return `![${UPLOAD_LABEL}](${UPLOAD_MARKER_URL_PREFIX}${id})`;
 }
 
 const countLeading = (s: string) => /^\n*/.exec(s)![0].length;

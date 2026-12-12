@@ -3,6 +3,7 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { isRealDate } from "./realDate.ts";
 import { isValidSlug, slugify } from "./slug.ts";
+import { isUploadMarkerUrl } from "./uploads.ts";
 
 export type SlugProblem = "invalid" | "taken";
 
@@ -146,17 +147,19 @@ export function discardChanges(live: LiveCopy): Fields {
 
 export type PublishProblems = Partial<Record<keyof Fields, string[]>>;
 
-/** Alt-less images in the Markdown, by parsing it (so code samples that look like images don't count). */
-function imagesWithoutAlt(markdown: string): number[] {
+/** What's wrong with the body's images, by parsing the Markdown (so code samples that look like images don't count). */
+function imageProblems(markdown: string): { missingAlt: number[]; unfinishedUpload: boolean } {
   const tree = unified().use(remarkParse).parse(markdown);
-  const missing: number[] = [];
+  const missingAlt: number[] = [];
+  let unfinishedUpload = false;
   let n = 0;
   visit(tree, (node) => {
     if (node.type !== "image" && node.type !== "imageReference") return;
     n += 1;
-    if (!node.alt?.trim()) missing.push(n);
+    if (!node.alt?.trim()) missingAlt.push(n);
+    if (node.type === "image" && isUploadMarkerUrl(node.url)) unfinishedUpload = true;
   });
-  return missing;
+  return { missingAlt, unfinishedUpload };
 }
 
 /**
@@ -172,7 +175,13 @@ export function validatePublish(
   if (!fields.title.trim()) add("title", "Add a title.");
   if (!fields.description.trim()) add("description", "Add a description.");
   if (!fields.body.trim()) add("body", "Write something in the body.");
-  else for (const n of imagesWithoutAlt(fields.body)) add("body", `Image ${n} has no alt text.`);
+  else {
+    const { missingAlt, unfinishedUpload } = imageProblems(fields.body);
+    for (const n of missingAlt) add("body", `Image ${n} has no alt text.`);
+    if (unfinishedUpload) {
+      add("body", "A picture didn’t finish uploading. Remove its “Uploading image…” placeholder or add the picture again.");
+    }
+  }
   if (!isValidSlug(fields.slug)) add("slug", "Use lowercase letters, numbers and single hyphens, up to 80 characters.");
   else if (ctx.slugTaken) add("slug", "Another post already uses this slug.");
   if (!ctx.authorIds.includes(fields.authorId)) add("authorId", "Choose an author.");

@@ -349,3 +349,25 @@ test("discard returns its own project list, not the live array", () => {
   rebuilt.projectIds.push("x");
   assert.deepEqual(ids, ["cruxio"]);
 });
+
+test("validatePublish refuses a body with an unfinished upload placeholder", () => {
+  const body = "Intro\n\n![Uploading image…](#upload-a1b2c3d4)\n\nOutro";
+  assert.deepEqual(validatePublish({ ...good, body }, ctx), {
+    body: ["A picture didn’t finish uploading. Remove its “Uploading image…” placeholder or add the picture again."],
+  });
+});
+
+test("validatePublish reports each unfinished placeholder once and still names a missing alt", () => {
+  const body = "![Uploading image…](#upload-a1)\n\n![](https://x/a.webp)";
+  assert.deepEqual(validatePublish({ ...good, body }, ctx), {
+    body: [
+      "Image 2 has no alt text.",
+      "A picture didn’t finish uploading. Remove its “Uploading image…” placeholder or add the picture again.",
+    ],
+  });
+});
+
+test("validatePublish accepts a real image with alt text and a caption", () => {
+  const body = '![A cat](https://x.public.blob.vercel-storage.com/posts/p/10x10-abcdefgh.webp "Mochi")';
+  assert.deepEqual(validatePublish({ ...good, body }, ctx), {});
+});
