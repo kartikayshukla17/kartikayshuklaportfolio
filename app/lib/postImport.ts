@@ -115,3 +115,12 @@ export function describeImport(plan: ImportPlan): string {
   ];
   return lines.join("\n");
 }
+
+/** What the script says when the published MDX folder isn't there (the files were removed from the working tree). */
+export function missingPublishedDirMessage(dir: string): string {
+  return (
+    `The folder "${dir}" doesn't exist: the MDX posts were removed from the working tree. ` +
+    "Restore them with:\n  git restore --source=efce950 -- app/posts\n" +
+    "then run the import again, and delete the folder afterwards (git rm -r app/posts)."
+  );
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeImport, planImport, splitFrontmatter, type ImportFile } from "./postImport.ts";
+import { describeImport, missingPublishedDirMessage, planImport, splitFrontmatter, type ImportFile } from "./postImport.ts";
 
 const published: ImportFile = {
   slug: "why-i-moved",
@@ -100,4 +100,13 @@ test("describeImport lists what would be written and what is skipped", () => {
 test("describeImport says so when there is nothing to do", () => {
   const plan = planImport([published], ["why-i-moved"], options);
   assert.equal(describeImport(plan), "= why-i-moved  already in the database, skipped\n0 to write, 1 skipped");
+});
+
+test("missingPublishedDirMessage names the folder and the exact command that restores it", () => {
+  assert.equal(
+    missingPublishedDirMessage("app/posts"),
+    'The folder "app/posts" doesn\'t exist: the MDX posts were removed from the working tree. ' +
+      "Restore them with:\n  git restore --source=efce950 -- app/posts\n" +
+      "then run the import again, and delete the folder afterwards (git rm -r app/posts).",
+  );
 });

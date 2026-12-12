@@ -15,6 +15,7 @@ import { getPublishedPost } from "~/lib/posts.server";
 const RATE_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 }; // 5 comments per 10 minutes, per account
 
 export async function loader({ params }: Route.LoaderArgs) {
+  if (!(await getPublishedPost(params.slug))) return Response.json({ error: "Post not found" }, { status: 404 });
   const db = getDb();
   const rows = await db
     .select({

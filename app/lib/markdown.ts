@@ -16,16 +16,17 @@ import { readingTime } from "./posts.ts";
 
 /**
  * Raw HTML in a post is text: `<script>` appears on the page as literal characters. A block of
- * HTML (not inside a paragraph) gets a paragraph of its own so it doesn't sit bare between blocks.
+ * HTML (directly in the document, a block quote or a list item) gets a paragraph of its own so it
+ * doesn't sit bare between blocks; inline HTML (in a paragraph, heading, emphasis, link) just
+ * becomes text where it stands.
  */
 function remarkEscapeHtml() {
   return (tree: MdastRoot) => {
     visit(tree, "html", (node, index, parent) => {
       const text = { type: "text" as const, value: node.value };
-      if (parent && index !== undefined && parent.type !== "paragraph") {
+      if (parent && index !== undefined && (parent.type === "root" || parent.type === "blockquote" || parent.type === "listItem")) {
         parent.children[index] = { type: "paragraph", children: [text] };
       } else {
-        Object.assign(node, text);
         (node as { type: string }).type = "text";
       }
     });
@@ -37,20 +38,18 @@ const schema = {
   protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"] },
 };
 
-const processor = unified()
-  .use(remarkParse)
-  .use(remarkEscapeHtml)
-  .use(remarkRehype)
-  .use(rehypeSanitize, schema)
-  .use(rehypeStringify);
+const toMdast = unified().use(remarkParse).use(remarkEscapeHtml);
+const toHtml = unified().use(remarkRehype).use(rehypeSanitize, schema).use(rehypeStringify);
 
 export type RenderedMarkdown = { html: string; readingMinutes: number };
 
 export function renderMarkdown(markdown: string): RenderedMarkdown {
-  const tree = processor.runSync(processor.parse(markdown)) as HastRoot;
+  const mdast = toMdast.runSync(toMdast.parse(markdown)) as MdastRoot;
+  // Over the Markdown's text nodes, so code blocks and URLs aren't counted as words.
   let text = "";
-  visit(tree, "text", (node) => {
+  visit(mdast, "text", (node) => {
     text += `${node.value} `;
   });
-  return { html: processor.stringify(tree), readingMinutes: readingTime(text) };
+  const hast = toHtml.runSync(mdast);
+  return { html: toHtml.stringify(hast as HastRoot), readingMinutes: readingTime(text) };
 }

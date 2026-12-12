@@ -52,3 +52,23 @@ test("reading time ignores Markdown syntax", () => {
   // 200 words, each wrapped in emphasis markers: still one minute, not two.
   assert.equal(renderMarkdown("*word* ".repeat(200)).readingMinutes, 1);
 });
+
+test("raw HTML inside a heading stays inline as text", () => {
+  const { html } = renderMarkdown("## Hello <b>x</b>");
+  assert.equal(html, "<h2>Hello &#x3C;b>x&#x3C;/b></h2>");
+});
+
+test("raw HTML inside emphasis stays inline as text", () => {
+  const { html } = renderMarkdown("*a <b>b</b>*");
+  assert.equal(html, "<p><em>a &#x3C;b>b&#x3C;/b></em></p>");
+});
+
+test("a block of raw HTML inside a block quote or list item gets its own paragraph", () => {
+  assert.equal(renderMarkdown("> <div>x</div>").html, "<blockquote>\n<p>&#x3C;div>x&#x3C;/div></p>\n</blockquote>");
+  assert.equal(renderMarkdown("- <div>x</div>").html, "<ul>\n<li>&#x3C;div>x&#x3C;/div></li>\n</ul>");
+});
+
+test("reading time doesn't count the contents of code blocks", () => {
+  const code = "```\n" + "word ".repeat(400) + "\n```";
+  assert.equal(renderMarkdown(`Intro.\n\n${code}`).readingMinutes, 1);
+});

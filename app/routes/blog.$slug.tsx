@@ -21,9 +21,9 @@ export async function loader({ params }: Route.LoaderArgs) {
   return data(post, { headers: { "Cache-Control": cacheControl("published") } });
 }
 
-export function headers({ loaderHeaders, errorHeaders }: Route.HeadersArgs) {
-  const source = errorHeaders ?? loaderHeaders;
-  return { "Cache-Control": source.get("Cache-Control") ?? cacheControl("not-found") };
+// Only reached for a post that loaded; the 404's no-store is forwarded by root's headers().
+export function headers({ loaderHeaders }: Route.HeadersArgs) {
+  return { "Cache-Control": loaderHeaders.get("Cache-Control") ?? cacheControl("not-found") };
 }
 
 export function meta({ loaderData: post }: Route.MetaArgs) {
