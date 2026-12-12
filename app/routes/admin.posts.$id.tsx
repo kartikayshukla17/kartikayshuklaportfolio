@@ -3,6 +3,7 @@ import type { Route } from "./+types/admin.posts.$id";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
 import { PostEditor } from "~/components/PostEditor";
+import { blobStoreHost } from "~/lib/auth";
 import { adminHeaders, adminNotFound, requireAdmin } from "~/lib/admin.server";
 import { getEngagementCounts, getLiveCopy, getPostForAdmin } from "~/lib/posts.server";
 
@@ -23,6 +24,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       status: post.status === "published" ? ("published" as const) : ("draft" as const),
       slugLocked: post.firstPublishedAt !== null,
       counts,
+      imageHost: blobStoreHost(process.env.BLOB_READ_WRITE_TOKEN),
     },
     { headers: adminHeaders },
   );
@@ -51,6 +53,7 @@ export default function EditPost({ loaderData: post }: Route.ComponentProps) {
           slugLocked={post.slugLocked}
           counts={post.counts}
           live={post.live}
+          imageHost={post.imageHost}
         />
       </main>
       <Footer />

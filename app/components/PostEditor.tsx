@@ -4,11 +4,14 @@ import { authors } from "~/data/authors";
 import { projects } from "~/data/projects";
 import type { PostFields } from "~/db/schema";
 import { useAutosave, type SaveStatus } from "~/hooks/useAutosave";
+import { useImageUploads } from "~/hooks/useImageUploads";
 import { insertLink, toggleH2, type TextEdit } from "~/lib/editorText";
 import { renderMarkdown } from "~/lib/markdown";
 import { allowedActions, hasUnpublishedChanges, startsAsTouched, type LiveCopy, type PostStatus, type PublishProblems } from "~/lib/postState";
 import { isValidSlug, slugify } from "~/lib/slug";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { PhotoUploadIcon } from "./icons";
+import { ImageDetailsDialog } from "./ImageDetailsDialog";
 import { Input } from "./Input";
 import { PrimaryButton } from "./PrimaryButton";
 import { SelectField } from "./SelectField";
@@ -34,6 +37,8 @@ type Props = {
   counts: { likes: number; comments: number };
   /** The live columns of a published post, to tell when the working copy differs; null for a draft. */
   live: LiveCopy | null;
+  /** The Blob store host a picture may come from, for the preview (null: none is shown). */
+  imageHost: string | null;
 };
 
 const FIELD_LABELS: Record<keyof PublishProblems, string> = {
@@ -52,7 +57,7 @@ type Dialog = "publish" | "publishChanges" | "discard" | "unpublish" | "delete" 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** The post editor: fields, a plain Markdown textarea, a live preview, and autosave. Admin chunks only. */
-export function PostEditor({ postId, initial, draftVersion, status: postStatus, slugLocked, counts, live }: Props) {
+export function PostEditor({ postId, initial, draftVersion, status: postStatus, slugLocked, counts, live, imageHost }: Props) {
   const [title, setTitle] = useState(initial.title);
   const [slug, setSlug] = useState(initial.slug);
   const [slugTouched, setSlugTouched] = useState(() => startsAsTouched(initial.title, initial.slug));
@@ -103,7 +108,7 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
     setSlugTouched(startsAsTouched(next.title, next.slug));
     setDescription(next.description);
     setBody(next.body);
-    setPreviewHtml(renderMarkdown(next.body).html);
+    setPreviewHtml(renderMarkdown(next.body, { imageHost }).html);
     setCover({ url: next.coverUrl, alt: next.coverAlt });
     setAuthorId(next.authorId);
     setProjectIds(next.projectIds);
@@ -112,29 +117,46 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
   }
 
   // Preview: debounced, rendered by the same function publishing uses.
-  const [previewHtml, setPreviewHtml] = useState(() => renderMarkdown(initial.body).html);
+  const [previewHtml, setPreviewHtml] = useState(() => renderMarkdown(initial.body, { imageHost }).html);
   useEffect(() => {
-    const t = setTimeout(() => setPreviewHtml(renderMarkdown(body).html), 150);
+    const t = setTimeout(() => setPreviewHtml(renderMarkdown(body, { imageHost }).html), 150);
     return () => clearTimeout(t);
-  }, [body]);
+  }, [body, imageHost]);
 
   // Toolbar: pure text edits, then put the selection back once React has rendered the new value.
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const pendingSelection = useRef<[number, number] | null>(null);
+  const pendingSelection = useRef<{ range: [number, number]; focus: boolean } | null>(null);
+  const bodyRef = useRef(body);
+  bodyRef.current = body;
   useLayoutEffect(() => {
-    const sel = pendingSelection.current;
-    if (!sel || !textarea.current) return;
+    const pending = pendingSelection.current;
+    if (!pending || !textarea.current) return;
     pendingSelection.current = null;
-    textarea.current.focus();
-    textarea.current.setSelectionRange(sel[0], sel[1]);
+    if (pending.focus) textarea.current.focus();
+    textarea.current.setSelectionRange(pending.range[0], pending.range[1]);
   }, [body]);
-  function applyEdit(edit: (text: string, start: number, end: number) => TextEdit) {
+  /**
+   * Runs a pure text edit on the latest text. `focus: false` is for an upload that finishes while
+   * the writer is elsewhere: the text changes and their caret keeps its place, but focus isn't taken.
+   * Two edits before React has rendered chain, so concurrent uploads don't overwrite each other.
+   */
+  function editBody(edit: (text: string, start: number, end: number) => TextEdit | null, { focus = true }: { focus?: boolean } = {}) {
     const el = textarea.current;
     if (!el) return;
-    const out = edit(el.value, el.selectionStart, el.selectionEnd);
-    pendingSelection.current = [out.selectionStart, out.selectionEnd];
+    const [start, end] = pendingSelection.current?.range ?? [el.selectionStart, el.selectionEnd];
+    const out = edit(bodyRef.current, start, end);
+    if (!out) return;
+    bodyRef.current = out.text;
+    pendingSelection.current = { range: [out.selectionStart, out.selectionEnd], focus: focus || (pendingSelection.current?.focus ?? false) };
     setBody(out.text);
   }
+  const applyEdit = (edit: (text: string, start: number, end: number) => TextEdit) => editBody(edit);
+
+  // Pictures: paste, drop or the Image button; see useImageUploads.
+  const images = useImageUploads(postId, editBody);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const [dropping, setDropping] = useState(false);
+  const imageFiles = (list: FileList | null | undefined) => Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
 
   // Publish, unpublish, delete
   const navigate = useNavigate();
@@ -422,7 +444,36 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
             <button type="button" className="btn btn--secondary btn--sm" onClick={() => applyEdit(toggleH2)}>
               H2
             </button>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={() => imageInput.current?.click()}>
+              <PhotoUploadIcon size={14} />
+              Image
+            </button>
+            <input
+              ref={imageInput}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                // Not filtered by type here: a HEIC from the camera roll can arrive with a blank type.
+                images.addFiles(Array.from(e.target.files ?? []));
+                e.target.value = ""; // so choosing the same file again still fires a change
+              }}
+            />
+            {images.uploading > 0 && (
+              <span className="editor__uploading" role="status">
+                {images.uploading === 1 ? "Uploading image…" : `Uploading ${images.uploading} images…`}
+              </span>
+            )}
           </div>
+          {images.error && (
+            <p className="auth__error editor__image-error" role="alert">
+              {images.error}{" "}
+              <button type="button" className="editor__dismiss" onClick={images.clearError}>
+                Dismiss
+              </button>
+            </p>
+          )}
           <textarea
             ref={textarea}
             className="field editor__textarea"
@@ -430,6 +481,27 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
             value={body}
             onChange={(e) => setBody(e.target.value)}
             onBlur={flush}
+            data-drop={dropping || undefined}
+            onPaste={(e) => {
+              // A screenshot or copied image has files and no text; anything with text stays an ordinary paste.
+              const files = imageFiles(e.clipboardData.files);
+              if (files.length === 0 || e.clipboardData.getData("text/plain")) return;
+              e.preventDefault();
+              images.addFiles(files);
+            }}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setDropping(true);
+            }}
+            onDragLeave={() => setDropping(false)}
+            onDrop={(e) => {
+              setDropping(false);
+              // Any dropped file is ours to answer (a non-image gets a message), or the browser would open it.
+              if (e.dataTransfer.files.length === 0) return;
+              e.preventDefault();
+              images.addFiles(Array.from(e.dataTransfer.files));
+            }}
             spellCheck
             aria-invalid={problems?.body ? true : undefined}
             aria-describedby={problems?.body ? `${ids.panelWrite}-body-problem` : undefined}
@@ -448,6 +520,7 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
         </div>
       </div>
 
+      <ImageDetailsDialog image={images.current} onConfirm={images.confirm} onCancel={images.cancel} returnFocusRef={textarea} />
       <ConfirmDialog
         open={dialog === "publish"}
         title="Publish this post?"
