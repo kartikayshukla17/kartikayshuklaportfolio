@@ -23,6 +23,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       draftVersion: post.draftVersion,
       status: post.status === "published" ? ("published" as const) : ("draft" as const),
       slugLocked: post.firstPublishedAt !== null,
+      liveDate: post.firstPublishedAt !== null ? post.date : null,
       counts,
       imageHost: blobStoreHost(process.env.BLOB_READ_WRITE_TOKEN),
     },
@@ -58,6 +59,7 @@ export default function EditPost({ loaderData: post }: Route.ComponentProps) {
           slugLocked={post.slugLocked}
           counts={post.counts}
           live={post.live}
+          liveDate={post.liveDate}
           imageHost={post.imageHost}
         />
       </main>

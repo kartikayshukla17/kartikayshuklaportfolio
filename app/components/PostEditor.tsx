@@ -7,6 +7,7 @@ import { useAutosave, type SaveStatus } from "~/hooks/useAutosave";
 import { useImageUploads } from "~/hooks/useImageUploads";
 import { insertLink, toggleH2, type TextEdit } from "~/lib/editorText";
 import { renderMarkdown } from "~/lib/markdown";
+import { formatPostDate } from "~/lib/posts";
 import { allowedActions, hasUnpublishedChanges, startsAsTouched, type LiveCopy, type PostStatus, type PublishProblems } from "~/lib/postState";
 import { isValidSlug, slugify } from "~/lib/slug";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -38,6 +39,8 @@ type Props = {
   counts: { likes: number; comments: number };
   /** The live columns of a published post, to tell when the working copy differs; null for a draft. */
   live: LiveCopy | null;
+  /** The date the post went live with (kept after an unpublish); null if it was never published. */
+  liveDate: string | null;
   /** The Blob store host a picture may come from, for the preview (null: none is shown). */
   imageHost: string | null;
 };
@@ -58,7 +61,7 @@ type Dialog = "publish" | "publishChanges" | "discard" | "unpublish" | "delete" 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** The post editor: fields, a plain Markdown textarea, a live preview, and autosave. Admin chunks only. */
-export function PostEditor({ postId, initial, draftVersion, status: postStatus, slugLocked, counts, live, imageHost }: Props) {
+export function PostEditor({ postId, initial, draftVersion, status: postStatus, slugLocked, counts, live, liveDate, imageHost }: Props) {
   const [title, setTitle] = useState(initial.title);
   const [slug, setSlug] = useState(initial.slug);
   const [slugTouched, setSlugTouched] = useState(() => startsAsTouched(initial.title, initial.slug));
@@ -395,7 +398,7 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
             value={dateOverride ?? ""}
             onChange={(e) => setDateOverride(e.target.value || null)}
             onBlur={flush}
-            hint={dateOverride ? undefined : "Auto: the day it’s first published"}
+            hint={dateOverride ? undefined : liveDate ? `Leave empty to keep ${formatPostDate(liveDate)}` : "Auto: the day it’s first published"}
             error={problemText("dateOverride")}
           />
         </div>

@@ -149,6 +149,7 @@ export async function getPostForAdmin(id: string) {
       draft: posts.draft,
       draftVersion: posts.draftVersion,
       firstPublishedAt: posts.firstPublishedAt,
+      date: posts.date,
     })
     .from(posts)
     .where(eq(posts.id, id));
