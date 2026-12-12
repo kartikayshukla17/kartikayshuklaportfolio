@@ -1,9 +1,8 @@
-import { allPosts } from "~/lib/postRegistry";
-import { formatPostDate, latestPosts } from "~/lib/posts";
+import { formatPostDate, latestPosts, type Post } from "~/lib/posts";
 import { ArrowRight } from "./icons";
 
-export function Writing() {
-  const posts = latestPosts(allPosts, 3);
+export function Writing({ posts: all }: { posts: Post[] }) {
+  const posts = latestPosts(all, 3);
   if (posts.length === 0) return null;
 
   return (

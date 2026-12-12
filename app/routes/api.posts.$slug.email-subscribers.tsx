@@ -7,7 +7,7 @@ import { postEmailSends, user } from "~/db/schema";
 import { isAdminEmail } from "~/lib/auth";
 import { getAuth } from "~/lib/auth.server";
 import { sendNewPostEmail } from "~/lib/email.server";
-import { postsBySlug } from "~/lib/postRegistry";
+import { getPublishedPost } from "~/lib/posts.server";
 import { selectBatch, signUnsubscribeToken } from "~/lib/subscribers";
 
 const BATCH_SIZE = 100; // Resend's free plan allows 100 emails a day.
@@ -20,7 +20,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Not allowed" }, { status: 403 });
   }
 
-  const post = postsBySlug[params.slug];
+  const post = await getPublishedPost(params.slug);
   if (!post) return Response.json({ error: "Post not found" }, { status: 404 });
 
   const secret = process.env.BETTER_AUTH_SECRET;

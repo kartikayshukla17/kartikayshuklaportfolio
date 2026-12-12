@@ -1,3 +1,4 @@
+import { data } from "react-router";
 import type { Route } from "./+types/home";
 import { ContactLetter } from "~/components/ContactLetter";
 import { Dots } from "~/components/Dots";
@@ -12,8 +13,18 @@ import { Work } from "~/components/Work";
 import { Writing } from "~/components/Writing";
 import { SITE_URL, site } from "~/data/site";
 import { useInPageScroll } from "~/hooks/useInPageScroll";
+import { cacheControl } from "~/lib/cacheHeaders";
 import { sendLetter } from "~/lib/contact";
+import { listPublishedPosts } from "~/lib/posts.server";
 import { reportFailure } from "~/lib/sentry.client";
+
+export async function loader() {
+  return data(await listPublishedPosts(), { headers: { "Cache-Control": cacheControl("published") } });
+}
+
+export function headers({ loaderHeaders }: Route.HeadersArgs) {
+  return { "Cache-Control": loaderHeaders.get("Cache-Control") ?? cacheControl("not-found") };
+}
 
 export function meta({}: Route.MetaArgs) {
   const title = "Kartikay Shukla: full-stack developer, web, desktop and infrastructure";
@@ -50,7 +61,7 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
   return result;
 }
 
-export default function Home() {
+export default function Home({ loaderData: posts }: Route.ComponentProps) {
   useInPageScroll();
 
   return (
@@ -62,7 +73,7 @@ export default function Home() {
           <Dots />
           <Work />
           <Dots />
-          <Writing />
+          <Writing posts={posts} />
           <Dots />
           <Journey />
           <Dots />

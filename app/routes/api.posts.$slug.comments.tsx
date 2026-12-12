@@ -10,7 +10,7 @@ import { sendNewCommentNoticeEmail, sendReplyNotificationEmail } from "~/lib/ema
 import { checkRateLimit } from "~/lib/likes";
 import { ourBlobHost } from "~/lib/userPhoto.server";
 import { SITE_URL } from "~/data/site";
-import { postsBySlug } from "~/lib/postRegistry";
+import { getPublishedPost } from "~/lib/posts.server";
 
 const RATE_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 }; // 5 comments per 10 minutes, per account
 
@@ -68,6 +68,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   const error = validateCommentText(text);
   if (error) return Response.json({ error }, { status: 400 });
 
+  const post = await getPublishedPost(params.slug);
+  if (!post) return Response.json({ error: "Post not found" }, { status: 404 });
+
   const db = getDb();
 
   let replyToUserId: string | null = null;
@@ -103,9 +106,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     .values({ id: crypto.randomUUID(), slug: params.slug, userId: session.user.id, text, parentId })
     .returning({ id: comments.id, text: comments.text, parentId: comments.parentId, createdAt: comments.createdAt });
 
-  const post = postsBySlug[params.slug];
-  const postTitle = post?.title ?? params.slug;
-  const postUrl = post ? `${SITE_URL}/blog/${post.slug}` : SITE_URL;
+  const postTitle = post.title;
+  const postUrl = `${SITE_URL}/blog/${post.slug}`;
 
   try {
     if (replyToUserId) {

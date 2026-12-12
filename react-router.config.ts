@@ -1,16 +1,11 @@
-import { readdirSync } from "node:fs";
 import type { Config } from "@react-router/dev/config";
 import { sentryOnBuildEnd } from "@sentry/react-router/vite";
 
-const postSlugs = readdirSync(new URL("./app/posts/", import.meta.url))
-  .filter((file) => file.endsWith(".mdx"))
-  .map((file) => file.replace(/\.mdx$/, ""));
-
 export default {
-  // A server now exists (the likes API route needs one), but home, /blog and every post
-  // stay prerendered to static HTML at build time — only genuinely dynamic routes hit it.
+  // Posts live in the database, so home, /blog and every post render on the server and are cached
+  // at the CDN by their Cache-Control headers. Only the privacy page is still prerendered.
   ssr: true,
-  prerender: ["/", "/blog", "/privacy", ...postSlugs.map((slug) => `/blog/${slug}`)],
+  prerender: ["/privacy"],
   // Uploads source maps to Sentry, then deletes them from the build: only when the token is set.
   buildEnd: async (args) => {
     if (process.env.SENTRY_AUTH_TOKEN) await sentryOnBuildEnd(args);

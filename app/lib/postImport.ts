@@ -1,0 +1,117 @@
+import type { posts } from "../db/schema.ts";
+import { DEFAULT_AUTHOR_ID } from "../data/authors.ts";
+import { renderMarkdown } from "./markdown.ts";
+
+/**
+ * The pure core of scripts/import-mdx-posts.ts: given the parsed MDX files and the slugs already
+ * in the database, which rows would be written. The script only reads files, parses the YAML,
+ * and does the database reads and writes around this.
+ */
+
+export type ImportFile = {
+  slug: string;
+  /** Imported as live ("published") or as an unpublished working copy ("draft"). */
+  status: "published" | "draft";
+  /** The parsed YAML frontmatter. */
+  frontmatter: Record<string, unknown>;
+  /** Markdown after the frontmatter. */
+  body: string;
+};
+
+export type ImportPlan = {
+  toWrite: (typeof posts.$inferInsert)[];
+  /** Slugs already in the database, left alone. */
+  skipped: string[];
+};
+
+const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+
+/** Splits a file into its leading `---` block (as YAML text) and the Markdown after it. */
+export function splitFrontmatter(raw: string): { frontmatter: string; body: string } {
+  const match = FRONTMATTER_RE.exec(raw);
+  if (!match) throw new Error("No frontmatter: the file must start with a --- block.");
+  return { frontmatter: match[1], body: raw.slice(match[0].length).replace(/^\s*\n/, "") };
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function isRealDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return date.getUTCFullYear() === Number(m[1]) && date.getUTCMonth() + 1 === Number(m[2]) && date.getUTCDate() === Number(m[3]);
+}
+
+function toRow(file: ImportFile, newId: () => string): typeof posts.$inferInsert {
+  const { slug, frontmatter } = file;
+  const title = text(frontmatter.title);
+  if (!title) throw new Error(`Post "${slug}" is missing a title.`);
+  const description = text(frontmatter.description);
+  if (!description) throw new Error(`Post "${slug}" is missing a description.`);
+  const date = text(frontmatter.date);
+  if (!isRealDate(date)) throw new Error(`Post "${slug}" has a missing or invalid date: "${date}" (expected YYYY-MM-DD).`);
+
+  const projectIds = text(frontmatter.projects)
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const authorId = text(frontmatter.author) || DEFAULT_AUTHOR_ID;
+
+  const draft = {
+    title,
+    slug,
+    description,
+    body: file.body,
+    coverUrl: null,
+    coverAlt: "",
+    authorId,
+    projectIds,
+    dateOverride: null,
+  };
+  const base = { id: newId(), slug, status: file.status, draft };
+  if (file.status === "draft") return base;
+
+  const { html, readingMinutes } = renderMarkdown(file.body);
+  return {
+    ...base,
+    title,
+    description,
+    bodyMarkdown: file.body,
+    bodyHtml: html,
+    readingMinutes,
+    authorId,
+    projectIds,
+    date,
+    firstPublishedAt: new Date(`${date}T00:00:00Z`),
+  };
+}
+
+export function planImport(
+  files: readonly ImportFile[],
+  existingSlugs: readonly string[],
+  options: { newId: () => string },
+): ImportPlan {
+  const existing = new Set(existingSlugs);
+  const plan: ImportPlan = { toWrite: [], skipped: [] };
+  for (const file of files) {
+    if (existing.has(file.slug)) plan.skipped.push(file.slug);
+    else plan.toWrite.push(toRow(file, options.newId));
+  }
+  return plan;
+}
+
+/** The diff-style summary the script prints before (or instead of) writing. */
+export function describeImport(plan: ImportPlan): string {
+  const lines = [
+    ...plan.toWrite.map((row) =>
+      row.status === "published"
+        ? `+ ${row.slug}  published  ${row.date}  ${row.readingMinutes} min`
+        : `+ ${row.slug}  draft`,
+    ),
+    ...plan.skipped.map((slug) => `= ${slug}  already in the database, skipped`),
+    `${plan.toWrite.length} to write, ${plan.skipped.length} skipped`,
+  ];
+  return lines.join("\n");
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { data } from "react-router";
 import type { Route } from "./+types/blog.$slug";
 import { AuthorByline, AuthorCard } from "~/components/AuthorCard";
 import { Comments } from "~/components/Comments";
@@ -11,19 +12,25 @@ import { ScrollProgress } from "~/components/ScrollProgress";
 import { ShareLinks } from "~/components/ShareLinks";
 import { trackEvent } from "~/lib/umami";
 import { SITE_URL } from "~/data/site";
-import { postsBySlug } from "~/lib/postRegistry";
+import { cacheControl } from "~/lib/cacheHeaders";
+import { getPublishedPost } from "~/lib/posts.server";
 
-export function loader({ params }: Route.LoaderArgs) {
-  if (!postsBySlug[params.slug]) throw new Response("Not Found", { status: 404 });
-  return null;
+export async function loader({ params }: Route.LoaderArgs) {
+  const post = await getPublishedPost(params.slug);
+  if (!post) throw new Response("Not Found", { status: 404, headers: { "Cache-Control": cacheControl("not-found") } });
+  return data(post, { headers: { "Cache-Control": cacheControl("published") } });
 }
 
-export function meta({ params }: Route.MetaArgs) {
-  const post = postsBySlug[params.slug];
+export function headers({ loaderHeaders, errorHeaders }: Route.HeadersArgs) {
+  const source = errorHeaders ?? loaderHeaders;
+  return { "Cache-Control": source.get("Cache-Control") ?? cacheControl("not-found") };
+}
+
+export function meta({ loaderData: post }: Route.MetaArgs) {
   if (!post) return [];
 
   const url = `${SITE_URL}/blog/${post.slug}`;
-  const image = post.image ? `${SITE_URL}${post.image}` : `${SITE_URL}/share.jpg`;
+  const image = post.image ?? `${SITE_URL}/share.jpg`;
   const title = `${post.title} — Kartikay Shukla`;
 
   return [
@@ -39,9 +46,7 @@ export function meta({ params }: Route.MetaArgs) {
   ];
 }
 
-export default function BlogPost({ params }: Route.ComponentProps) {
-  const post = postsBySlug[params.slug];
-  const { Component } = post;
+export default function BlogPost({ loaderData: post }: Route.ComponentProps) {
   const endRef = useReadToEnd(post.slug);
 
   return (
@@ -57,9 +62,7 @@ export default function BlogPost({ params }: Route.ComponentProps) {
             <AuthorByline author={post.author} date={post.date} readingMinutes={post.readingMinutes} />
             <ShareLinks url={`${SITE_URL}/blog/${post.slug}`} title={post.title} slug={post.slug} />
           </div>
-          <div className="prose post__body">
-            <Component />
-          </div>
+          <div className="prose post__body" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
           <div ref={endRef} aria-hidden="true" />
 
           <LikeButton slug={post.slug} />

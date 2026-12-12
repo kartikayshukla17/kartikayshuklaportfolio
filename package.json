@@ -12,12 +12,12 @@
     "typecheck": "react-router typegen && tsc",
     "test": "node --test \"app/**/*.test.ts\"",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "import:posts": "node scripts/import-mdx-posts.ts"
   },
   "dependencies": {
     "@dicebear/core": "^9.4.3",
     "@dicebear/pixel-art": "^9.4.3",
-    "@mdx-js/rollup": "^3.1.1",
     "@neondatabase/serverless": "^1.2.2",
     "@pikaicons/core-free": "^0.2.0",
     "@pikaicons/react": "^0.1.0",
@@ -32,9 +32,13 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3",
-    "remark-frontmatter": "^5.0.0",
-    "remark-mdx-frontmatter": "^6.0.0",
+    "rehype-sanitize": "^6.0.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
     "resend": "^6.43.0",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.2.0",
     "vercel": "^68.9.0"
   },
   "devDependencies": {
@@ -47,6 +51,7 @@
     "agentation": "^3.1.2",
     "drizzle-kit": "^0.31.11",
     "typescript": "^5.9.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "yaml": "^2.9.1"
   }
 }
