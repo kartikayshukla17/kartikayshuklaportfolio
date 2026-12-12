@@ -4,6 +4,7 @@ import type { Route } from "./+types/blog.$slug";
 import { AuthorByline, AuthorCard } from "~/components/AuthorCard";
 import { Comments } from "~/components/Comments";
 import { Dots } from "~/components/Dots";
+import { EditLink } from "~/components/EditLink";
 import { EmailSubscribersButton } from "~/components/EmailSubscribersButton";
 import { Footer } from "~/components/Footer";
 import { LikeButton } from "~/components/LikeButton";
@@ -81,7 +82,10 @@ export default function BlogPost({ loaderData: post }: Route.ComponentProps) {
           <h1 className="post__title">{post.title}</h1>
           <div className="post__byline-row">
             <AuthorByline author={post.author} date={post.date} readingMinutes={post.readingMinutes} />
-            <ShareLinks url={`${SITE_URL}/blog/${post.slug}`} title={post.title} slug={post.slug} />
+            <div className="post__tools">
+              {!post.isDraft && <EditLink slug={post.slug} />}
+              <ShareLinks url={`${SITE_URL}/blog/${post.slug}`} title={post.title} slug={post.slug} />
+            </div>
           </div>
           <div className="prose post__body" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
           <div ref={endRef} aria-hidden="true" />

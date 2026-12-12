@@ -668,6 +668,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .post__byline-row { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .post__byline-row .byline { margin-top: 0; min-width: 0; }
 /* -8px: the 20px glyph sits 8px inside its 36px box; this puts the glyph, not the box, on the edge */
+.post__tools { flex: none; display: flex; align-items: center; gap: 12px; }
 .share { flex: none; display: flex; gap: 4px; margin-inline-end: -8px; }
 
 .post__body { margin-top: 40px; }
