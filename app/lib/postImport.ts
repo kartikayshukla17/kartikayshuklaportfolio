@@ -38,7 +38,7 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function toRow(file: ImportFile, newId: () => string): typeof posts.$inferInsert {
+function toRow(file: ImportFile, newId: () => string, imageHost: string | null): typeof posts.$inferInsert {
   const { slug, frontmatter } = file;
   const title = text(frontmatter.title);
   if (!title) throw new Error(`Post "${slug}" is missing a title.`);
@@ -67,7 +67,7 @@ function toRow(file: ImportFile, newId: () => string): typeof posts.$inferInsert
   const base = { id: newId(), slug, status: file.status, draft };
   if (file.status === "draft") return base;
 
-  const { html, readingMinutes } = renderMarkdown(file.body);
+  const { html, readingMinutes } = renderMarkdown(file.body, { imageHost });
   return {
     ...base,
     title,
@@ -85,13 +85,13 @@ function toRow(file: ImportFile, newId: () => string): typeof posts.$inferInsert
 export function planImport(
   files: readonly ImportFile[],
   existingSlugs: readonly string[],
-  options: { newId: () => string },
+  options: { newId: () => string; /** The Blob store host images may come from (blobStoreHost); none keeps no image src. */ imageHost?: string | null },
 ): ImportPlan {
   const existing = new Set(existingSlugs);
   const plan: ImportPlan = { toWrite: [], skipped: [] };
   for (const file of files) {
     if (existing.has(file.slug)) plan.skipped.push(file.slug);
-    else plan.toWrite.push(toRow(file, options.newId));
+    else plan.toWrite.push(toRow(file, options.newId, options.imageHost ?? null));
   }
   return plan;
 }

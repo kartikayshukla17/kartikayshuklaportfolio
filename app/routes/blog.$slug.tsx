@@ -15,6 +15,7 @@ import { trackEvent } from "~/lib/umami";
 import { SITE_URL } from "~/data/site";
 import { cacheControl } from "~/lib/cacheHeaders";
 import { isAdminRequest } from "~/lib/admin.server";
+import { blobStoreHost } from "~/lib/auth";
 import { renderMarkdown } from "~/lib/markdown";
 import { draftToPost, getDraftBySlug, getPublishedPost } from "~/lib/posts.server";
 
@@ -26,7 +27,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   if (await isAdminRequest(request)) {
     const row = await getDraftBySlug(params.slug);
     if (row) {
-      const { html, readingMinutes } = renderMarkdown(row.draft.body);
+      const { html, readingMinutes } = renderMarkdown(row.draft.body, { imageHost: blobStoreHost(process.env.BLOB_READ_WRITE_TOKEN) });
       const today = new Date().toISOString().slice(0, 10);
       return data(
         { ...draftToPost(row, today), readingMinutes, bodyHtml: html, isDraft: true },

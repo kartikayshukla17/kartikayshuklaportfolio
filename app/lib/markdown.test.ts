@@ -20,9 +20,62 @@ test("renders inline code and fenced code with its language class", () => {
   assert.equal(html, '<p>Run <code>ls</code>.</p>\n<pre><code class="language-sh">ls -la\n</code></pre>');
 });
 
-test("renders an image with its alt text, and a thematic break", () => {
-  const { html } = renderMarkdown("![A cat](https://example.com/cat.jpg)\n\n---");
-  assert.equal(html, '<p><img src="https://example.com/cat.jpg" alt="A cat"></p>\n<hr>');
+test("renders a thematic break", () => {
+  const { html } = renderMarkdown("---");
+  assert.equal(html, "<hr>");
+});
+
+const HOST = "abc123.public.blob.vercel-storage.com";
+const ID = "0b9f6a52-4c1e-4f0e-9d0a-7f3c2d1e8a11";
+const PIC = `https://${HOST}/posts/${ID}/1200x800-aB3dE5gH7k.webp`;
+
+test("an image alone in its paragraph becomes a figure with size and lazy loading", () => {
+  const { html } = renderMarkdown(`![A cat](${PIC})`, { imageHost: HOST });
+  assert.equal(
+    html,
+    `<figure><img src="${PIC}" alt="A cat" width="1200" height="800" loading="lazy" decoding="async"></figure>`,
+  );
+});
+
+test("a figure has a figcaption only when the image has a title", () => {
+  const { html } = renderMarkdown(`![A cat](${PIC} "Mochi, asleep")`, { imageHost: HOST });
+  assert.equal(
+    html,
+    `<figure><img src="${PIC}" alt="A cat" width="1200" height="800" loading="lazy" decoding="async"><figcaption>Mochi, asleep</figcaption></figure>`,
+  );
+});
+
+test("a caption is text, not markup", () => {
+  const { html } = renderMarkdown(`![A cat](${PIC} "<b>hi</b>")`, { imageHost: HOST });
+  assert.ok(html.endsWith("<figcaption>&#x3C;b>hi&#x3C;/b></figcaption></figure>"), html);
+});
+
+test("an image that shares its paragraph stays inline", () => {
+  const { html } = renderMarkdown(`See ![A cat](${PIC}) here`, { imageHost: HOST });
+  assert.equal(
+    html,
+    `<p>See <img src="${PIC}" alt="A cat" width="1200" height="800" loading="lazy" decoding="async"> here</p>`,
+  );
+});
+
+test("an image whose src is off the blob host loses its src", () => {
+  const { html } = renderMarkdown("![A cat](https://evil.example/posts/x/1200x800-aB3dE5gH7k.webp)", { imageHost: HOST });
+  assert.equal(html, '<figure><img alt="A cat" loading="lazy" decoding="async"></figure>');
+});
+
+test("with no blob host configured, every image src is stripped", () => {
+  const { html } = renderMarkdown(`![A cat](${PIC})`);
+  assert.equal(html, '<figure><img alt="A cat" loading="lazy" decoding="async"></figure>');
+});
+
+test("an http image on the blob host is off-host too", () => {
+  const { html } = renderMarkdown(`![A cat](http://${HOST}/posts/${ID}/1200x800-aB3dE5gH7k.webp)`, { imageHost: HOST });
+  assert.equal(html, '<figure><img alt="A cat" loading="lazy" decoding="async"></figure>');
+});
+
+test("a blob image whose path has no size gets no width or height", () => {
+  const { html } = renderMarkdown(`![A cat](https://${HOST}/other/cat.webp)`, { imageHost: HOST });
+  assert.equal(html, `<figure><img src="https://${HOST}/other/cat.webp" alt="A cat" loading="lazy" decoding="async"></figure>`);
 });
 
 test("raw HTML is shown as text, not run", () => {

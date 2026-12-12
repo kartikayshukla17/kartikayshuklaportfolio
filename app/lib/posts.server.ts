@@ -4,6 +4,7 @@ import { getDb } from "~/db/client";
 import { comments, likes, postEmailSends, posts, type PostFields } from "~/db/schema";
 import { authors, DEFAULT_AUTHOR_ID, type Author } from "~/data/authors";
 import { projects as allProjects, type Project } from "~/data/projects";
+import { blobStoreHost } from "./auth";
 import { renderMarkdown } from "./markdown";
 import { resolveAuthor, resolveProjects, type Post } from "./posts";
 import {
@@ -301,7 +302,7 @@ export async function publishPost(id: string, now: Date): Promise<PublishResult>
   });
   if (!plan.ok) return { kind: "invalid", problems: plan.problems };
 
-  const { html, readingMinutes } = renderMarkdown(plan.live.bodyMarkdown);
+  const { html, readingMinutes } = renderMarkdown(plan.live.bodyMarkdown, { imageHost: blobStoreHost(process.env.BLOB_READ_WRITE_TOKEN) });
   try {
     const written = await db
       .update(posts)

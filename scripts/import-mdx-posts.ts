@@ -16,6 +16,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parse } from "yaml";
 import { posts } from "../app/db/schema.ts";
+import { blobStoreHost } from "../app/lib/auth.ts";
 import { describeImport, missingPublishedDirMessage, planImport, splitFrontmatter, type ImportFile } from "../app/lib/postImport.ts";
 
 const args = process.argv.slice(2);
@@ -44,7 +45,7 @@ if (!url) throw new Error("DATABASE_URL is not set.");
 const db = drizzle(neon(url));
 
 const existing = await db.select({ slug: posts.slug }).from(posts);
-const plan = planImport(files, existing.map((row) => row.slug), { newId: () => crypto.randomUUID() });
+const plan = planImport(files, existing.map((row) => row.slug), { newId: () => crypto.randomUUID(), imageHost: blobStoreHost(process.env.BLOB_READ_WRITE_TOKEN) });
 
 console.log(describeImport(plan));
 if (!write) {

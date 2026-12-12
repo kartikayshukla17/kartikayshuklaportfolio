@@ -1,4 +1,4 @@
-import type { Root as HastRoot } from "hast";
+import type { Element, ElementContent, Root as HastRoot } from "hast";
 import type { Root as MdastRoot } from "mdast";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
@@ -7,6 +7,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { readingTime } from "./posts.ts";
+import { imageSizeFromUrl } from "./uploads.ts";
 
 /**
  * Markdown in a post body → the HTML readers get. One function for the editor's live preview
@@ -35,15 +36,83 @@ function remarkEscapeHtml() {
 
 const schema = {
   ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames ?? []), "figure", "figcaption"],
+  attributes: {
+    ...defaultSchema.attributes,
+    img: [...(defaultSchema.attributes?.img ?? []), "width", "height", "loading", "decoding"],
+  },
   protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"] },
 };
 
+/** True when `src` is https on exactly `host` with no credentials. A null host accepts nothing. */
+function isOnHost(src: string, host: string | null): boolean {
+  if (!host) return false;
+  try {
+    const url = new URL(src);
+    return url.protocol === "https:" && url.host === host && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function isBlank(node: ElementContent): boolean {
+  return node.type === "text" && node.value.trim() === "";
+}
+
+/**
+ * Pictures. Every `img` loses its `src` unless it is on the Blob store's host; one that is gets
+ * `width`/`height` from its path (so the page doesn't jump while it loads) and lazy loading. An
+ * image alone in its paragraph becomes a `figure`, its Markdown title the `figcaption`.
+ */
+function rehypeFigures(options: { imageHost: string | null }) {
+  return (tree: HastRoot) => {
+    visit(tree, "element", (node) => {
+      if (node.tagName === "img") {
+        const props = node.properties;
+        const src = typeof props.src === "string" ? props.src : "";
+        if (isOnHost(src, options.imageHost)) {
+          const size = imageSizeFromUrl(src);
+          if (size) {
+            props.width = size.width;
+            props.height = size.height;
+          }
+        } else {
+          delete props.src;
+        }
+        props.loading = "lazy";
+        props.decoding = "async";
+        return;
+      }
+      if (node.tagName !== "p") return;
+      const content = node.children.filter((c) => !isBlank(c));
+      const [only] = content;
+      if (content.length !== 1 || only.type !== "element" || only.tagName !== "img") return;
+      const title = only.properties.title;
+      delete only.properties.title; // the caption says it; a hover tooltip would repeat it
+      const figure = node as Element;
+      figure.tagName = "figure";
+      figure.children = [only];
+      if (typeof title === "string" && title !== "") {
+        figure.children.push({ type: "element", tagName: "figcaption", properties: {}, children: [{ type: "text", value: title }] });
+      }
+    });
+  };
+}
+
 const toMdast = unified().use(remarkParse).use(remarkEscapeHtml);
-const toHtml = unified().use(remarkRehype).use(rehypeSanitize, schema).use(rehypeStringify);
 
 export type RenderedMarkdown = { html: string; readingMinutes: number };
 
-export function renderMarkdown(markdown: string): RenderedMarkdown {
+/**
+ * `imageHost` is the Blob store's public host (blobStoreHost in auth.ts); passed in so this file
+ * stays free of env. Without one, no image keeps its `src`.
+ */
+export function renderMarkdown(markdown: string, options: { imageHost?: string | null } = {}): RenderedMarkdown {
+  const toHtml = unified()
+    .use(remarkRehype)
+    .use(rehypeFigures, { imageHost: options.imageHost ?? null })
+    .use(rehypeSanitize, schema)
+    .use(rehypeStringify);
   const mdast = toMdast.runSync(toMdast.parse(markdown)) as MdastRoot;
   // Over the Markdown's text nodes, so code blocks and URLs aren't counted as words.
   let text = "";
