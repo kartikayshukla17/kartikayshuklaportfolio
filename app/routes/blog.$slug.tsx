@@ -13,12 +13,27 @@ import { ShareLinks } from "~/components/ShareLinks";
 import { trackEvent } from "~/lib/umami";
 import { SITE_URL } from "~/data/site";
 import { cacheControl } from "~/lib/cacheHeaders";
-import { getPublishedPost } from "~/lib/posts.server";
+import { isAdminRequest } from "~/lib/admin.server";
+import { renderMarkdown } from "~/lib/markdown";
+import { draftToPost, getDraftBySlug, getPublishedPost } from "~/lib/posts.server";
 
-export async function loader({ params }: Route.LoaderArgs) {
+export async function loader({ params, request }: Route.LoaderArgs) {
   const post = await getPublishedPost(params.slug);
-  if (!post) throw new Response("Not Found", { status: 404, headers: { "Cache-Control": cacheControl("not-found") } });
-  return data(post, { headers: { "Cache-Control": cacheControl("published") } });
+  if (post) return data({ ...post, isDraft: false }, { headers: { "Cache-Control": cacheControl("published") } });
+
+  // Not published: only the admin may see the working copy. The renderer is imported here, in the loader, so it never reaches the reader's bundle.
+  if (await isAdminRequest(request)) {
+    const row = await getDraftBySlug(params.slug);
+    if (row) {
+      const { html, readingMinutes } = renderMarkdown(row.draft.body);
+      const today = new Date().toISOString().slice(0, 10);
+      return data(
+        { ...draftToPost(row, today), readingMinutes, bodyHtml: html, isDraft: true },
+        { headers: { "Cache-Control": cacheControl("draft-as-admin") } },
+      );
+    }
+  }
+  throw new Response("Not Found", { status: 404, headers: { "Cache-Control": cacheControl("not-found") } });
 }
 
 // Only reached for a post that loaded; the 404's no-store is forwarded by root's headers().
@@ -32,6 +47,7 @@ export function meta({ loaderData: post }: Route.MetaArgs) {
   const url = `${SITE_URL}/blog/${post.slug}`;
   const image = post.image ?? `${SITE_URL}/share.jpg`;
   const title = `${post.title} — Kartikay Shukla`;
+  if (post.isDraft) return [{ title }, { name: "robots", content: "noindex" }];
 
   return [
     { title },
@@ -54,6 +70,11 @@ export default function BlogPost({ loaderData: post }: Route.ComponentProps) {
       <Masthead home={false} />
       <main id="top">
         <article className="post">
+          {post.isDraft && (
+            <p className="draft-banner" role="status">
+              Draft — only you can see this
+            </p>
+          )}
           <a className="post__back" href="/blog">
             <span aria-hidden="true">←</span> All posts
           </a>
@@ -65,14 +86,18 @@ export default function BlogPost({ loaderData: post }: Route.ComponentProps) {
           <div className="prose post__body" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
           <div ref={endRef} aria-hidden="true" />
 
-          <LikeButton slug={post.slug} />
-          <EmailSubscribersButton slug={post.slug} />
+          {!post.isDraft && <LikeButton slug={post.slug} />}
+          {!post.isDraft && <EmailSubscribersButton slug={post.slug} />}
 
           <Dots />
           <AuthorCard author={post.author} projects={post.projects} />
 
-          <Dots />
-          <Comments slug={post.slug} />
+          {!post.isDraft && (
+            <>
+              <Dots />
+              <Comments slug={post.slug} />
+            </>
+          )}
         </article>
       </main>
       <Footer />
