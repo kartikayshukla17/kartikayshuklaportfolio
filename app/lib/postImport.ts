@@ -2,6 +2,7 @@ import type { posts } from "../db/schema.ts";
 import { DEFAULT_AUTHOR_ID } from "../data/authors.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { isRealDate } from "./realDate.ts";
+import { isValidSlug } from "./slug.ts";
 
 /**
  * The pure core of scripts/import-mdx-posts.ts: given the parsed MDX files and the slugs already
@@ -87,6 +88,12 @@ export function planImport(
   existingSlugs: readonly string[],
   options: { newId: () => string; /** The Blob store host images may come from (blobStoreHost); none keeps no image src. */ imageHost?: string | null },
 ): ImportPlan {
+  // The slug is the file name. An invalid one would make a post whose slug is locked once published and can never be republished, so stop before writing anything.
+  for (const file of files) {
+    if (!isValidSlug(file.slug)) {
+      throw new Error(`"${file.slug}" is not a valid slug (lowercase letters, numbers and single hyphens, up to 80 characters). Rename the file.`);
+    }
+  }
   const existing = new Set(existingSlugs);
   const plan: ImportPlan = { toWrite: [], skipped: [] };
   for (const file of files) {
@@ -117,4 +124,9 @@ export function missingPublishedDirMessage(dir: string): string {
     "Restore them with:\n  git restore --source=efce950 -- app/posts\n" +
     "then run the import again, and delete the folder afterwards (git rm -r app/posts)."
   );
+}
+
+/** What the script says when an optional draft file isn't there: the import goes on without it. */
+export function missingDraftMessage(path: string): string {
+  return `Warning: the draft "${path}" doesn't exist in this checkout (it is untracked), so it is not imported. The published posts are unaffected.`;
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeImport, missingPublishedDirMessage, planImport, splitFrontmatter, type ImportFile } from "./postImport.ts";
+import { describeImport, missingDraftMessage, missingPublishedDirMessage, planImport, splitFrontmatter, type ImportFile } from "./postImport.ts";
 
 const published: ImportFile = {
   slug: "why-i-moved",
@@ -109,4 +109,20 @@ test("missingPublishedDirMessage names the folder and the exact command that res
       "Restore them with:\n  git restore --source=efce950 -- app/posts\n" +
       "then run the import again, and delete the folder afterwards (git rm -r app/posts).",
   );
+});
+
+test("planImport refuses a file whose name is not a valid slug, before anything is planned", () => {
+  for (const slug of ["Bad Name", "UPPER", "double--hyphen", "-lead", ""]) {
+    assert.throws(() => planImport([published, { ...published, slug }], [], options), new RegExp(`slug`, "i"), slug);
+  }
+});
+
+test("planImport refuses an invalid slug even when a row with that slug exists", () => {
+  assert.throws(() => planImport([{ ...published, slug: "Bad Name" }], ["Bad Name"], options), /Bad Name/);
+});
+
+test("missingDraftMessage names the file and says the import goes on", () => {
+  const message = missingDraftMessage("docs/drafts/x.mdx");
+  assert.match(message, /docs\/drafts\/x\.mdx/);
+  assert.match(message, /not imported/);
 });

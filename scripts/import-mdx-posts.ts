@@ -6,7 +6,7 @@
  *
  * Published posts are read from app/posts/ (or --published-dir <dir>), which was deleted from the
  * working tree: restore it first with `git restore --source=efce950 -- app/posts` (the script says
- * so if the folder is missing). The draft is read from docs/drafts/ai-made-the-screen-cheap.mdx. A slug already in the table is skipped, so a second
+ * so if the folder is missing). The draft is read from docs/drafts/ai-made-the-screen-cheap.mdx, which is untracked: from a checkout without it the script warns and imports only the published posts. A slug already in the table is skipped, so a second
  * run writes nothing. The logic is in app/lib/postImport.ts; this file only does the file and
  * database I/O.
  */
@@ -17,7 +17,7 @@ import { basename, join } from "node:path";
 import { parse } from "yaml";
 import { posts } from "../app/db/schema.ts";
 import { blobStoreHost } from "../app/lib/auth.ts";
-import { describeImport, missingPublishedDirMessage, planImport, splitFrontmatter, type ImportFile } from "../app/lib/postImport.ts";
+import { describeImport, missingDraftMessage, missingPublishedDirMessage, planImport, splitFrontmatter, type ImportFile } from "../app/lib/postImport.ts";
 
 const args = process.argv.slice(2);
 const write = args.includes("--write");
@@ -30,6 +30,12 @@ function readFile(path: string, status: ImportFile["status"]): ImportFile {
   return { slug: basename(path, ".mdx"), status, frontmatter: parse(frontmatter) ?? {}, body };
 }
 
+function draftExists(path: string): boolean {
+  if (existsSync(path)) return true;
+  console.warn(missingDraftMessage(path));
+  return false;
+}
+
 if (!existsSync(publishedDir)) throw new Error(missingPublishedDirMessage(publishedDir));
 
 const files: ImportFile[] = [
@@ -37,7 +43,7 @@ const files: ImportFile[] = [
     .filter((name) => name.endsWith(".mdx"))
     .sort()
     .map((name) => readFile(join(publishedDir, name), "published")),
-  ...draftFiles.map((path) => readFile(path, "draft")),
+  ...draftFiles.filter(draftExists).map((path) => readFile(path, "draft")),
 ];
 
 const url = process.env.DATABASE_URL;
