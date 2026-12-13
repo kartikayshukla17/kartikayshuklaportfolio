@@ -391,6 +391,13 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 
 .intro .prose { margin-top: 28px; }
 
+/* The error page has no footer, which is what gives every other sheet its bottom edge:
+   it closes with the same space it opens with (the sheet's top padding plus the intro's). */
+.error-page { padding-bottom: 80px; }
+@media (min-width: 768px) { .error-page { padding-bottom: 112px; } }
+.error-page__action { margin-top: 28px; }
+.error-page__stack { margin-top: 32px; overflow-x: auto; font-size: 0.8125rem; line-height: 1.5; }
+
 .prose { color: var(--ink-2); }
 /* cap the measure near 73 characters; the column itself runs to ~85 */
 .prose p { max-width: 33em; text-wrap: pretty; }
