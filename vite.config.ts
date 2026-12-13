@@ -26,4 +26,19 @@ export default defineConfig(async (config) => ({
   resolve: {
     tsconfigPaths: true,
   },
+  optimizeDeps: {
+    // The editor's Markdown preview pulls these into the browser only on /admin/posts/:id. Left
+    // to discovery, Vite re-bundles deps mid-session and the open page ends up with two copies
+    // of React ("Cannot read properties of null (reading 'useRef')"). Bundle them up front.
+    include: [
+      "unified",
+      "remark-parse",
+      "remark-rehype",
+      "rehype-sanitize",
+      "rehype-stringify",
+      "unist-util-visit",
+      "@vercel/blob/client",
+      "better-auth/react",
+    ],
+  },
 }));
