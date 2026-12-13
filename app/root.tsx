@@ -15,6 +15,7 @@ import { useEffect } from "react";
 import type { Route } from "./+types/root";
 import { Analytics } from "./components/Analytics";
 import { DevAgentation } from "./components/DevAgentation";
+import { PixelRipple } from "./components/PixelRipple";
 import { routePattern } from "./lib/observability/analytics";
 import { UMAMI_SCRIPT_ID } from "./lib/umami";
 import "./app.css";
@@ -136,18 +137,19 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   return (
     <div className="page">
-      <main className="intro" id="top">
+      <main className="intro error-page" id="top">
         <h1>{heading}</h1>
-        <p className="prose" style={{ marginTop: 16 }}>
-          {details}
-        </p>
-        <p style={{ marginTop: 24 }}>
+        <div className="prose">
+          <p>{details}</p>
+        </div>
+        <p className="error-page__action">
           <a className="btn btn--primary" href="/">
+            <PixelRipple />
             Go to the home page
           </a>
         </p>
         {stack && (
-          <pre style={{ marginTop: 32, overflowX: "auto", fontSize: 13 }}>
+          <pre className="error-page__stack">
             <code>{stack}</code>
           </pre>
         )}
