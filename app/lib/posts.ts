@@ -1,64 +1,16 @@
 import { authorsById, DEFAULT_AUTHOR_ID, type Author } from "../data/authors.ts";
 import { projectsById, type Project } from "../data/projects.ts";
 
-export type PostFrontmatter = {
+export type Post = {
+  slug: string;
   title: string;
+  /** "YYYY-MM-DD", the date readers see. */
   date: string;
   description: string;
+  /** Absolute URL of the cover image, for share cards. */
   image?: string;
-  projects: string[];
-  author: string;
-};
-
-export type Post = PostFrontmatter & {
-  slug: string;
   readingMinutes: number;
 };
-
-const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-function isValidDate(value: string): boolean {
-  const m = DATE_RE.exec(value);
-  if (!m) return false;
-  const [, y, mo, d] = m;
-  const date = new Date(`${y}-${mo}-${d}T00:00:00Z`);
-  return (
-    date.getUTCFullYear() === Number(y) &&
-    date.getUTCMonth() + 1 === Number(mo) &&
-    date.getUTCDate() === Number(d)
-  );
-}
-
-/**
- * Validates a post's YAML frontmatter (parsed by remark-mdx-frontmatter, see vite.config.ts)
- * into its typed fields. Bad data throws, failing the build.
- */
-export function toFrontmatter(fields: Record<string, unknown>, slug: string): PostFrontmatter {
-  const title = typeof fields.title === "string" ? fields.title.trim() : "";
-  if (!title) throw new Error(`Post "${slug}" is missing a title.`);
-
-  const date = typeof fields.date === "string" ? fields.date.trim() : "";
-  if (!date) throw new Error(`Post "${slug}" is missing a date.`);
-  if (!isValidDate(date)) {
-    throw new Error(`Post "${slug}" has an invalid date: "${date}" (expected YYYY-MM-DD).`);
-  }
-
-  const description = typeof fields.description === "string" ? fields.description.trim() : "";
-  if (!description) throw new Error(`Post "${slug}" is missing a description.`);
-
-  const image = typeof fields.image === "string" ? fields.image.trim() || undefined : undefined;
-  const projects =
-    typeof fields.projects === "string"
-      ? fields.projects
-          .split(",")
-          .map((p) => p.trim())
-          .filter(Boolean)
-      : [];
-
-  const author = typeof fields.author === "string" ? fields.author.trim() || DEFAULT_AUTHOR_ID : DEFAULT_AUTHOR_ID;
-
-  return { title, date, description, image, projects, author };
-}
 
 /** Minutes to read the body at a steady pace, rounded up, never below one minute. */
 export function readingTime(body: string, wordsPerMinute = 200): number {
@@ -76,20 +28,26 @@ export function latestPosts<T extends { date: string }>(posts: readonly T[], cou
   return sortByNewest(posts).slice(0, count);
 }
 
-/** Looks up a post's frontmatter project ids against the real list. Bad ids throw, failing the build. */
-export function resolveProjects(ids: readonly string[], slug: string): Project[] {
-  return ids.map((id) => {
+/**
+ * Looks up a post's project ids against the real list. Unknown ids are skipped and handed back so
+ * the caller can report them: there's no build to fail any more, and a bad id shouldn't take the page down.
+ */
+export function resolveProjects(ids: readonly string[]): { projects: Project[]; unknownIds: string[] } {
+  const projects: Project[] = [];
+  const unknownIds: string[] = [];
+  for (const id of ids) {
     const project = projectsById[id as keyof typeof projectsById];
-    if (!project) throw new Error(`Post "${slug}" references unknown project "${id}".`);
-    return project;
-  });
+    if (project) projects.push(project);
+    else unknownIds.push(id);
+  }
+  return { projects, unknownIds };
 }
 
-/** Looks up a post's frontmatter author id against the authors list. Bad ids throw, failing the build. */
-export function resolveAuthor(id: string, slug: string): Author {
+/** Looks up a post's author id. An unknown id falls back to the default author and is handed back for reporting. */
+export function resolveAuthor(id: string): { author: Author; unknownId?: string } {
   const author = authorsById[id];
-  if (!author) throw new Error(`Post "${slug}" names unknown author "${id}".`);
-  return author;
+  if (author) return { author };
+  return { author: authorsById[DEFAULT_AUTHOR_ID], unknownId: id };
 }
 
 /** "2026-12-08" → "08 Dec 2026", for post dates in lists and under a post's title. */

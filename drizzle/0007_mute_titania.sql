@@ -1,0 +1,21 @@
+CREATE TABLE "posts" (
+	"id" text PRIMARY KEY NOT NULL,
+	"slug" text NOT NULL,
+	"status" text NOT NULL,
+	"draft" jsonb NOT NULL,
+	"draft_version" integer DEFAULT 0 NOT NULL,
+	"title" text,
+	"description" text,
+	"body_markdown" text,
+	"body_html" text,
+	"reading_minutes" integer,
+	"cover_url" text,
+	"cover_alt" text,
+	"author_id" text,
+	"project_ids" text[],
+	"date" text,
+	"first_published_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "posts_slug_unique" UNIQUE("slug")
+);

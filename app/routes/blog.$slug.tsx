@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
+import { data } from "react-router";
 import type { Route } from "./+types/blog.$slug";
 import { AuthorByline, AuthorCard } from "~/components/AuthorCard";
 import { Comments } from "~/components/Comments";
 import { Dots } from "~/components/Dots";
+import { EditLink } from "~/components/EditLink";
 import { EmailSubscribersButton } from "~/components/EmailSubscribersButton";
 import { Footer } from "~/components/Footer";
 import { LikeButton } from "~/components/LikeButton";
@@ -11,20 +13,63 @@ import { ScrollProgress } from "~/components/ScrollProgress";
 import { ShareLinks } from "~/components/ShareLinks";
 import { trackEvent } from "~/lib/umami";
 import { SITE_URL } from "~/data/site";
-import { postsBySlug } from "~/lib/postRegistry";
+import { cacheControl } from "~/lib/cacheHeaders";
+import { isAdminRequest } from "~/lib/admin.server";
+import { blobStoreHost } from "~/lib/auth";
+import { renderMarkdown } from "~/lib/markdown";
+import { isValidSlug } from "~/lib/slug";
+import { draftToPost, getDraftBySlug, getPublishedPost } from "~/lib/posts.server";
 
-export function loader({ params }: Route.LoaderArgs) {
-  if (!postsBySlug[params.slug]) throw new Response("Not Found", { status: 404 });
-  return null;
+export async function loader({ params, request }: Route.LoaderArgs) {
+  // Not a slug any post can have: a 404 without touching the database or the session.
+  if (!isValidSlug(params.slug)) throw notFound();
+  const post = await getPublishedPost(params.slug);
+  if (post) return data({ ...post, isDraft: false }, { headers: { "Cache-Control": cacheControl("published") } });
+
+  // Not published: only the admin may see the working copy. The renderer is a top-level import, kept out of the reader's bundle only because React Router drops imports used solely by a loader.
+  if (await isAdminRequest(request)) {
+    const row = await getDraftBySlug(params.slug);
+    if (row) {
+      const { html, readingMinutes } = renderMarkdown(row.draft.body, { imageHost: blobStoreHost(process.env.BLOB_READ_WRITE_TOKEN) });
+      const today = new Date().toISOString().slice(0, 10);
+      return data(
+        { ...draftToPost(row, today), readingMinutes, bodyHtml: html, isDraft: true },
+        { headers: { "Cache-Control": cacheControl("draft-as-admin") } },
+      );
+    }
+  }
+  throw notFound();
 }
 
-export function meta({ params }: Route.MetaArgs) {
-  const post = postsBySlug[params.slug];
+function notFound() {
+  return new Response("Not Found", { status: 404, headers: { "Cache-Control": cacheControl("not-found") } });
+}
+
+// Only reached for a post that loaded; the 404's no-store is forwarded by root's headers().
+export function headers({ loaderHeaders }: Route.HeadersArgs) {
+  return { "Cache-Control": loaderHeaders.get("Cache-Control") ?? cacheControl("not-found") };
+}
+
+export function meta({ loaderData: post }: Route.MetaArgs) {
   if (!post) return [];
 
   const url = `${SITE_URL}/blog/${post.slug}`;
-  const image = post.image ? `${SITE_URL}${post.image}` : `${SITE_URL}/share.jpg`;
+  // The cover (live copy for a published post, working copy in the admin's draft view), else the site-wide card.
+  const image = post.image ?? `${SITE_URL}/share.jpg`;
+  const imageTags = [
+    { property: "og:image", content: image },
+    { name: "twitter:image", content: image },
+    // The cover is always cropped to 1200x630; share.jpg's size isn't ours to claim here.
+    ...(post.image
+      ? [
+          { property: "og:image:width", content: "1200" },
+          { property: "og:image:height", content: "630" },
+          ...(post.imageAlt ? [{ property: "og:image:alt", content: post.imageAlt }, { name: "twitter:image:alt", content: post.imageAlt }] : []),
+        ]
+      : []),
+  ];
   const title = `${post.title} — Kartikay Shukla`;
+  if (post.isDraft) return [{ title }, { name: "robots", content: "noindex" }, ...imageTags];
 
   return [
     { title },
@@ -34,14 +79,12 @@ export function meta({ params }: Route.MetaArgs) {
     { property: "og:description", content: post.description },
     { property: "og:type", content: "article" },
     { property: "og:url", content: url },
-    { property: "og:image", content: image },
+    ...imageTags,
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }
 
-export default function BlogPost({ params }: Route.ComponentProps) {
-  const post = postsBySlug[params.slug];
-  const { Component } = post;
+export default function BlogPost({ loaderData: post }: Route.ComponentProps) {
   const endRef = useReadToEnd(post.slug);
 
   return (
@@ -49,27 +92,37 @@ export default function BlogPost({ params }: Route.ComponentProps) {
       <Masthead home={false} />
       <main id="top">
         <article className="post">
+          {post.isDraft && (
+            <p className="draft-banner" role="status">
+              Draft — only you can see this
+            </p>
+          )}
           <a className="post__back" href="/blog">
             <span aria-hidden="true">←</span> All posts
           </a>
           <h1 className="post__title">{post.title}</h1>
           <div className="post__byline-row">
             <AuthorByline author={post.author} date={post.date} readingMinutes={post.readingMinutes} />
-            <ShareLinks url={`${SITE_URL}/blog/${post.slug}`} title={post.title} slug={post.slug} />
+            <div className="post__tools">
+              {!post.isDraft && <EditLink slug={post.slug} />}
+              <ShareLinks url={`${SITE_URL}/blog/${post.slug}`} title={post.title} slug={post.slug} />
+            </div>
           </div>
-          <div className="prose post__body">
-            <Component />
-          </div>
+          <div className="prose post__body" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
           <div ref={endRef} aria-hidden="true" />
 
-          <LikeButton slug={post.slug} />
-          <EmailSubscribersButton slug={post.slug} />
+          {!post.isDraft && <LikeButton slug={post.slug} />}
+          {!post.isDraft && <EmailSubscribersButton slug={post.slug} />}
 
           <Dots />
           <AuthorCard author={post.author} projects={post.projects} />
 
-          <Dots />
-          <Comments slug={post.slug} />
+          {!post.isDraft && (
+            <>
+              <Dots />
+              <Comments slug={post.slug} />
+            </>
+          )}
         </article>
       </main>
       <Footer />

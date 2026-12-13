@@ -1,22 +1,9 @@
-import mdx from "@mdx-js/rollup";
 import { reactRouter } from "@react-router/dev/vite";
 import { sentryReactRouter } from "@sentry/react-router/vite";
 import { defineConfig } from "vite";
-import remarkFrontmatter from "remark-frontmatter";
-import remarkMdxFrontmatter from "remark-mdx-frontmatter";
-import { remarkReadingTime } from "./app/lib/remarkReadingTime.ts";
 
 export default defineConfig(async (config) => ({
   plugins: [
-    {
-      enforce: "pre",
-      ...mdx({
-        // frontmatter tags the leading --- block as a `yaml` node; readingTime appends a
-        // computed field to it; mdxFrontmatter parses the (now augmented) block as YAML,
-        // exports it as `frontmatter`, and removes it from the rendered tree.
-        remarkPlugins: [remarkFrontmatter, remarkReadingTime, remarkMdxFrontmatter],
-      }),
-    },
     reactRouter(),
     // Source maps go to Sentry only from a build that has the token (Vercel); local builds skip it.
     ...(process.env.SENTRY_AUTH_TOKEN
@@ -38,5 +25,20 @@ export default defineConfig(async (config) => ({
   },
   resolve: {
     tsconfigPaths: true,
+  },
+  optimizeDeps: {
+    // The editor's Markdown preview pulls these into the browser only on /admin/posts/:id. Left
+    // to discovery, Vite re-bundles deps mid-session and the open page ends up with two copies
+    // of React ("Cannot read properties of null (reading 'useRef')"). Bundle them up front.
+    include: [
+      "unified",
+      "remark-parse",
+      "remark-rehype",
+      "rehype-sanitize",
+      "rehype-stringify",
+      "unist-util-visit",
+      "@vercel/blob/client",
+      "better-auth/react",
+    ],
   },
 }));

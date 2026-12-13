@@ -4,6 +4,7 @@ import type { Route } from "./+types/api.posts.$slug.like";
 import { getDb } from "~/db/client";
 import { likes, rateLimits } from "~/db/schema";
 import { checkRateLimit, toggleLike } from "~/lib/likes";
+import { getPublishedPost } from "~/lib/posts.server";
 
 const visitorIdCookie = createCookie("visitor_id", {
   httpOnly: true,
@@ -31,6 +32,7 @@ async function countFor(db: ReturnType<typeof getDb>, slug: string): Promise<num
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
+  if (!(await getPublishedPost(params.slug))) return Response.json({ error: "Post not found" }, { status: 404 });
   const db = getDb();
   const { id: visitorId, isNew } = await readVisitorId(request);
 
@@ -45,6 +47,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
+  if (!(await getPublishedPost(params.slug))) return Response.json({ error: "Post not found" }, { status: 404 });
   const db = getDb();
   const { id: visitorId, isNew } = await readVisitorId(request);
   const headers = new Headers();

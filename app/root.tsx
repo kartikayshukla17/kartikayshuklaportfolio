@@ -99,6 +99,15 @@ export default function App() {
   );
 }
 
+/**
+ * A thrown response (a post's 404) reaches the browser through this route's ErrorBoundary, and React
+ * Router only hands its headers to the boundary route, so the Cache-Control it carries is forwarded here.
+ */
+export function headers({ errorHeaders }: Route.HeadersArgs) {
+  const cacheControl = errorHeaders?.get("Cache-Control");
+  return cacheControl ? { "Cache-Control": cacheControl } : {};
+}
+
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let heading = "Something broke";
   let details = "The page hit an error. Reload it, or go back to the home page.";
