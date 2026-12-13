@@ -46,7 +46,7 @@ export function meta() {
 
 export default function EditPost({ loaderData: post }: Route.ComponentProps) {
   return (
-    <div className="page">
+    <div className="page page--wide">
       <Masthead home={false} />
       <main id="top">
         {/* Keyed by id only, so switching posts remounts the editor; Reload (a fresh load) always starts the editor from the server's copy. */}

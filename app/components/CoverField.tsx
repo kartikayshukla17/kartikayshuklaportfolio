@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { randomName, UPLOAD_FAILED, uploadToBlob } from "~/hooks/useImageUploads";
 import { sourceRect, type CropView } from "~/lib/coverCrop";
 import { decodeImage, PostImageError, type Decoded } from "~/lib/postImage";
@@ -61,6 +61,7 @@ export function CoverField({
   const [fieldError, setFieldError] = useState<string | null>(null);
   const choose = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const labelId = useId();
 
   const release = useCallback((p: Picked | null) => {
     if (!p) return;
@@ -116,7 +117,10 @@ export function CoverField({
 
   return (
     <div className="cover">
-      <div className="cover__media">
+      <div className="cover__media" role="group" aria-labelledby={labelId}>
+        <span className="input__label" id={labelId}>
+          Cover
+        </span>
         <div className="cover__thumb" data-empty={cover.url ? undefined : ""}>
           {cover.url ? <img src={cover.url} alt="" width={COVER_WIDTH} height={COVER_HEIGHT} /> : <span>No cover</span>}
         </div>

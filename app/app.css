@@ -232,6 +232,8 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
     border-radius: var(--r-sheet);
   }
 }
+/* The post editor: a wider sheet, so the side-by-side write and preview panes stay on the page. */
+.page--wide { max-width: calc(1100px + 2 * 64px); }
 
 /* ---------- Masthead ---------- */
 .masthead__top {
@@ -637,8 +639,8 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 }
 
 /* ---------- Post ---------- */
-.post, .blog-index { padding-top: 48px; }
-@media (min-width: 768px) { .post, .blog-index { padding-top: 64px; } }
+.post, .blog-index, .editor { padding-top: 48px; }
+@media (min-width: 768px) { .post, .blog-index, .editor { padding-top: 64px; } }
 
 .post__back {
   display: inline-flex;
@@ -2007,17 +2009,19 @@ body:has(:is(input, textarea, select):focus) .progress { opacity: 0; }
 .admin-filter__btn:focus-visible, .editor__tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* The editor is wider than the reading column: it breaks out of .page symmetrically, up to 1100px. */
-.editor { margin-inline: calc(50% - min(550px, 50vw - 24px)); }
-.editor__bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
-.editor__actions { display: flex; align-items: center; gap: 8px; }
+.editor__bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 32px; }
+/* Both borrow the post page's styles; in the bar they sit on its centre line, not their own margins. */
+.editor__bar .post__back, .editor__status .post__meta { margin: 0; }
+.editor__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .editor__problems { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--error); border-radius: var(--r-btn); font-size: 0.875rem; line-height: 1.5; color: var(--error); }
 .editor__problems ul { margin: 4px 0 0; padding-left: 20px; }
 .editor__problem { margin-top: 6px; font-size: 0.8125rem; line-height: 1.4; color: var(--error); }
-.editor__status { display: flex; align-items: center; gap: 12px; font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+.editor__status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
 .editor__status [data-status="retrying"], .editor__status [data-status="conflict"], .editor__status [data-status="failed"] { color: var(--error); }
 .editor__fields { display: grid; gap: 16px; margin-bottom: 24px; }
 .editor__row { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .editor__projects { margin: 0; padding: 0; border: 0; min-width: 0; }
+.editor__projects legend { padding: 0; }
 .editor__checks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .editor__tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
 .editor__tab {
