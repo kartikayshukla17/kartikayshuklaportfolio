@@ -1888,6 +1888,9 @@ textarea.field {
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
+  /* the name may run into the padding while the box widens (see .progress__slot), but never past
+     the pill's rounded edge. Clips content only: the box-shadow is drawn outside and stays. */
+  overflow: clip;
   pointer-events: none; /* never takes a click meant for the page under it */
   translate: -50% 0;
   opacity: 0;
