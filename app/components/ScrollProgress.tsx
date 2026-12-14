@@ -108,6 +108,15 @@ export function ScrollProgress({ headings, intro = "" }: { headings?: string; in
       el.style.width = `${next}px`;
     }
     lastLabel.current = label;
+    // The name can widen after it was measured: Figtree loads with display=swap, so a name that
+    // arrived in the fallback font grows when the web font lands (slow in in-app browsers), and
+    // the reader's text size can change. Follow the word's own box so the pill never falls short.
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      el.style.width = `${word.offsetWidth}px`;
+    });
+    ro.observe(word);
+    return () => ro.disconnect();
   }, [label]);
 
   return (
