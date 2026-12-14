@@ -1876,6 +1876,11 @@ textarea.field {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* left: 50% leaves a fixed box only half the viewport to shrink-to-fit into. A long name
+     overflows that, and the box falls back to its min-content width, which WebKit puts short of
+     ring + gap + name (Chromium adds them all up), so on iPhones the name ran past the edge.
+     Size to the full content instead; the label's max-width keeps it inside the screen. */
+  width: max-content;
   height: 36px;
   padding: 0 16px 0 12px;
   border-radius: 999px;
@@ -1905,6 +1910,7 @@ textarea.field {
 .progress__slot {
   position: relative; /* the leaving name sits over the arriving one */
   display: inline-block;
+  flex: none; /* its width is set to the name's from JS; the pill never squeezes it */
   /* no clip: while the box widens, a longer word may run into the pill's padding for a
      moment at low opacity, which reads far better than letters cut off at a hard edge */
   transition: width 300ms var(--ease-out); /* same timing as the word, so box and word move as one */
