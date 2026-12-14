@@ -13,6 +13,8 @@ import { ScrollProgress } from "~/components/ScrollProgress";
 import { ShareLinks } from "~/components/ShareLinks";
 import { trackEvent } from "~/lib/umami";
 import { SITE_URL } from "~/data/site";
+import { shareTags } from "~/lib/shareMeta";
+import { postCardPath } from "~/lib/postCard";
 import { cacheControl } from "~/lib/cacheHeaders";
 import { isAdminRequest } from "~/lib/admin.server";
 import { blobStoreHost } from "~/lib/auth";
@@ -53,21 +55,15 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 export function meta({ loaderData: post }: Route.MetaArgs) {
   if (!post) return [];
 
-  const url = `${SITE_URL}/blog/${post.slug}`;
-  // The cover (live copy for a published post, working copy in the admin's draft view), else the site-wide card.
-  const image = post.image ?? `${SITE_URL}/share.jpg`;
-  const imageTags = [
-    { property: "og:image", content: image },
-    { name: "twitter:image", content: image },
-    // The cover is always cropped to 1200x630; share.jpg's size isn't ours to claim here.
-    ...(post.image
-      ? [
-          { property: "og:image:width", content: "1200" },
-          { property: "og:image:height", content: "630" },
-          ...(post.imageAlt ? [{ property: "og:image:alt", content: post.imageAlt }, { name: "twitter:image:alt", content: post.imageAlt }] : []),
-        ]
-      : []),
-  ];
+  // The cover (live copy for a published post, working copy in the admin's draft view). Without one,
+  // a published post gets its generated card; a draft has none yet, so it keeps the site card.
+  const card = { slug: post.slug, title: post.title, description: post.description, authorName: post.author.name };
+  const image = post.image
+    ? { url: post.image, alt: post.imageAlt ?? "" }
+    : post.isDraft
+      ? undefined
+      : { url: `${SITE_URL}${postCardPath(card)}`, alt: `${post.title}, by ${post.author.name}` };
+  const imageTags = shareTags({ site: SITE_URL, path: `/blog/${post.slug}`, image });
   const title = `${post.title} — Kartikay Shukla`;
   if (post.isDraft) return [{ title }, { name: "robots", content: "noindex" }, ...imageTags];
 
@@ -78,9 +74,7 @@ export function meta({ loaderData: post }: Route.MetaArgs) {
     { property: "og:title", content: post.title },
     { property: "og:description", content: post.description },
     { property: "og:type", content: "article" },
-    { property: "og:url", content: url },
     ...imageTags,
-    { name: "twitter:card", content: "summary_large_image" },
   ];
 }
 

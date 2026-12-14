@@ -4,6 +4,7 @@ export default [
   index("routes/home.tsx"),
   route("blog", "routes/blog._index.tsx"),
   route("blog/:slug", "routes/blog.$slug.tsx"),
+  route("blog/:slug/card.png", "routes/blog.$slug.card.tsx"),
   route("account", "routes/account.tsx"),
   route("admin", "routes/admin._index.tsx"),
   route("admin/posts", "routes/admin.posts._index.tsx"),

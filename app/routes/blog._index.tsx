@@ -3,6 +3,7 @@ import type { Route } from "./+types/blog._index";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
 import { SITE_URL } from "~/data/site";
+import { shareTags } from "~/lib/shareMeta";
 import { cacheControl } from "~/lib/cacheHeaders";
 import { formatPostDate } from "~/lib/posts";
 import { listPublishedPosts } from "~/lib/posts.server";
@@ -24,8 +25,7 @@ export function meta({}: Route.MetaArgs) {
     { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:type", content: "website" },
-    { property: "og:url", content: `${SITE_URL}/blog` },
-    { name: "twitter:card", content: "summary_large_image" },
+    ...shareTags({ site: SITE_URL, path: "/blog" }),
   ];
 }
 
