@@ -3,6 +3,7 @@ import { BackLink } from "~/components/BackLink";
 import { Footer } from "~/components/Footer";
 import { Masthead } from "~/components/Masthead";
 import { site, SITE_URL } from "~/data/site";
+import { shareTags } from "~/lib/shareMeta";
 
 export function meta({}: Route.MetaArgs) {
   const title = "Privacy — Kartikay Shukla";
@@ -13,7 +14,7 @@ export function meta({}: Route.MetaArgs) {
     { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:type", content: "website" },
-    { property: "og:url", content: `${SITE_URL}/privacy` },
+    ...shareTags({ site: SITE_URL, path: "/privacy" }),
   ];
 }
 

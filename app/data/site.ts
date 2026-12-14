@@ -7,9 +7,13 @@ export const site = {
   employer: { name: "Verchool Platforms", url: "https://verchool.ai" },
 } as const;
 
-/** Origin for absolute URLs (og:image, og:url). Set VITE_SITE_URL once a real domain is live. */
+/**
+ * Origin for absolute URLs (og:image, og:url, links in emails). It must be the address that serves
+ * the site, not one that redirects to it: link-preview scrapers re-fetch og:url and often won't follow
+ * a redirect for og:image. Set VITE_SITE_URL once a custom domain is live.
+ */
 export const SITE_URL = (
-  import.meta.env?.VITE_SITE_URL ?? "https://kartikay-shukla-portfolio.vercel.app"
+  import.meta.env?.VITE_SITE_URL ?? "https://kartikayshukla.vercel.app"
 ).replace(/\/$/, "");
 
 export const navItems = [
