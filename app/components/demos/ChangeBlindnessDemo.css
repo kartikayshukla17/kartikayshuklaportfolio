@@ -1,0 +1,115 @@
+/* The window is the card: it fills the stage */
+.dm-cb .dm-cb__win {
+  position: absolute;
+  inset: 0;
+}
+
+.dm-cb .dm-cb__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 224px;
+  height: 100%;
+  background: var(--ss-surface);
+}
+
+.dm-cb .dm-cb__form {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 22px 24px;
+}
+
+.dm-cb .dm-cb__field { display: grid; gap: 6px; }
+.dm-cb .dm-cb__label {
+  color: var(--ss-text);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.dm-cb .dm-cb__box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ss-control);
+  padding: 0 11px;
+  border-radius: var(--ss-radius-md);
+  box-shadow: inset 0 0 0 1px var(--ss-ink-4);
+}
+.dm-cb .dm-cb__card-icon { flex: none; color: var(--ss-icon-faint); }
+
+/* The code and its button on one line, the button level with the field's box */
+.dm-cb .dm-cb__promo {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+.dm-cb .dm-cb__code { flex: 1; min-width: 0; }
+.dm-cb .dm-cb__apply { height: var(--ss-control); }
+
+/* The summary: its own sunken column, the far side of the window */
+.dm-cb .dm-cb__summary {
+  display: grid;
+  align-content: start;
+  padding: 22px 20px;
+  background: var(--ss-canvas);
+  box-shadow: inset 1px 0 0 var(--ss-line-faint);
+}
+.dm-cb .dm-cb__heading {
+  margin-bottom: 12px;
+  color: var(--ss-text-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+.dm-cb .dm-cb__line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  color: var(--ss-text);
+  font-size: 12.5px;
+}
+.dm-cb .dm-cb__item { color: var(--ss-text-strong); }
+.dm-cb .dm-cb__line--discount { color: var(--ss-success-text, var(--ss-success)); }
+.dm-cb .dm-cb__amt { font-variant-numeric: tabular-nums; }
+
+/* A lasting layer: the total rides down as the Discount line opens, so its text glides, not steps */
+.dm-cb .dm-cb__beam { margin-top: 14px; border-radius: 10px; will-change: transform; }
+
+/* Focus in ink, matching the other demos: an orange ring reads as an error */
+.dm-cb .ss-field[data-focused]:not([data-status]) .ss-field__box {
+  box-shadow: inset 0 0 0 1px var(--ss-text-faint), 0 0 0 3px color-mix(in srgb, var(--ss-text-strong) 8%, transparent);
+}
+.dm-cb .dm-cb__total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--ss-surface);
+  box-shadow: inset 0 0 0 1px var(--ss-line-faint);
+}
+.dm-cb .dm-cb__total-label {
+  color: var(--ss-text);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+/* A stable slot, so the label never moves while the digits roll */
+.dm-cb .dm-cb__total-amt {
+  min-width: 72px;
+  text-align: right;
+  color: var(--ss-text-strong);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Narrow: one column, the summary first and the code under it */
+.dm-cb .ss-stage[data-layout="compact"] .dm-cb__body--stack { display: block; }
+.dm-cb .ss-stage[data-layout="compact"] .dm-cb__summary {
+  padding: 18px 18px 20px;
+  box-shadow: inset 0 -1px 0 var(--ss-line-faint);
+}
+/* The code rides down as the Discount line opens above it: a lasting layer, so it glides */
+.dm-cb .ss-stage[data-layout="compact"] .dm-cb__form { padding: 18px; will-change: transform; }
+.dm-cb .ss-stage[data-layout="compact"] .dm-cb__promo { margin-top: 0; }

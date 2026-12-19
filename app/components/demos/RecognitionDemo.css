@@ -1,0 +1,77 @@
+/* The document is the card: it fills the stage */
+.dm-rc .dm-rc__doc {
+  position: absolute;
+  inset: 0;
+}
+.dm-rc .dm-rc__page {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  height: 100%;
+  padding: 28px 40px;
+  background: var(--ss-surface);
+}
+.dm-rc .dm-rc__subhead { margin-top: 12px; }
+
+/* The menu: pinned by its top edge, centred on the document 13px under its title bar; full, it
+   ends a gutter above the card's foot */
+.dm-rc .dm-rc__menu {
+  top: 52px;
+  left: 140px;
+  width: 360px;
+  padding: 0;
+  border-radius: 12px;
+  --ss-popover-bg: var(--ss-raised, var(--ss-surface));
+}
+
+/* The menu's input is its own line, not a boxed field */
+.dm-rc .dm-rc__field .ss-field__box,
+.dm-rc .dm-rc__field[data-focused] .ss-field__box {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 1px solid var(--ss-line-faint);
+  font-size: 14px;
+}
+.dm-rc .dm-rc__field .ss-field__caret { background: var(--ss-accent); }
+
+.dm-rc .dm-rc__list { padding: 6px 6px 8px; }
+.dm-rc .dm-rc__section {
+  display: block;
+  padding: 6px 10px 4px;
+  color: var(--ss-text);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* Rows ride up as the ones above collapse: a kept layer, so their text moves with the box */
+.dm-rc .dm-rc__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--ss-text-strong);
+  font-size: 12.5px;
+  transition: background-color 0.15s ease;
+  will-change: transform;
+}
+.dm-rc .dm-rc__item[data-active] { background: var(--ss-canvas); }
+.dm-rc .dm-rc__icon { flex: none; color: var(--ss-icon); }
+.dm-rc .dm-rc__label { flex: 1; min-width: 0; }
+.dm-rc .dm-rc__keys {
+  flex: none;
+  color: var(--ss-text);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+
+/* Phone column: the menu under the 45px header, a 16px gutter each side */
+.dm-rc .ss-stage[data-layout="compact"] .dm-rc__menu {
+  top: 57px;
+  left: 16px;
+  width: 326px;
+}

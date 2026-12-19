@@ -717,6 +717,36 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   outline: 1px solid var(--image-outline);
   outline-offset: -1px;
 }
+/* A demo slot (```demo blocks, markdown.ts), filled on the client by PostDemos. Until then it holds
+   the demo's height: the stage's design shape.
+   The shapes match each demo's Stage sizes; the compact one applies once the column is under 560px,
+   which is a viewport under 624px. demos.css reads the same values for the loading placeholder. */
+.post__body [data-demo] {
+  --demo-w: 640px;
+  --demo-ar: 640 / 360;
+  margin: 1.8em 0;
+}
+.post__body [data-demo="chunking"] { --demo-ar: 640 / 424; }
+.post__body [data-demo="inline-validation"] { --demo-ar: 640 / 304; }
+.post__body [data-demo="progressive-disclosure"] { --demo-ar: 640 / 380; }
+.post__body [data-demo="recognition-over-recall"] { --demo-ar: 640 / 332; }
+.post__body [data-demo="change-blindness"] { --demo-ar: 640 / 290; }
+@media (max-width: 623px) {
+  .post__body [data-demo] { --demo-w: 358px; }
+  .post__body [data-demo="chunking"] { --demo-ar: 358 / 424; }
+  .post__body [data-demo="inline-validation"] { --demo-ar: 358 / 304; }
+  .post__body [data-demo="progressive-disclosure"] { --demo-ar: 358 / 358; }
+  .post__body [data-demo="recognition-over-recall"] { --demo-ar: 358 / 332; }
+  .post__body [data-demo="change-blindness"] { --demo-ar: 358 / 332; }
+}
+.post__body [data-demo]:empty {
+  max-width: var(--demo-w);
+  margin-inline: auto;
+  aspect-ratio: var(--demo-ar);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
 /* A picture in the middle of a line of text, not a figure. */
 .post__body p img { display: inline; margin-top: 0; }
 .post__body figcaption {

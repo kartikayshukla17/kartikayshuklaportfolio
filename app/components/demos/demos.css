@@ -1,0 +1,74 @@
+/* A demo in a post: one whole card, the app's window filling the stage edge to edge. The slot's
+   height is held in app.css (.post__body [data-demo]) until the demo arrives. */
+
+/* The stage's edge is the card's edge: the window inside it fills it, so nothing is cut and no
+   well shows around it. The ring and lift sit on .ss-fit, the unscaled box, so they stay 1px at any
+   scale. */
+.demo__stage .ss-fit {
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgb(24 25 27 / 0.06), 0 12px 28px -18px rgb(24 25 27 / 0.25);
+}
+.demo__stage .ss-stage { background: var(--ss-surface); }
+.demo__stage .ss-window,
+.demo__stage .dm-screen {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* While the demo's chunk loads: the tile at its design shape, so nothing moves when it lands */
+.demo__placeholder {
+  max-width: var(--demo-w, 640px);
+  margin-inline: auto;
+  aspect-ratio: var(--demo-ar, 640 / 360);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+/* A loop's reset (sign-up, checkout): the window's content fades while the form clears out of
+   sight, under the chrome that stays */
+.demo__stage .ss-window__body,
+.demo__stage .dm-screen__body { transition: opacity 0.3s ease; }
+.demo__stage .dm-out .ss-window__body,
+.demo__stage .dm-out .dm-screen__body { opacity: 0; }
+
+/* A toolbar icon in a demo window (ToolIcon.tsx): a 24px target, the glyph in the quiet icon ink */
+.demo__stage .dm-tool {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--ss-icon);
+}
+
+/* A phone-column screen (Frame.tsx, compact): one surface with a header */
+.demo__stage .dm-screen {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ss-surface);
+}
+.demo__stage .dm-screen__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  height: 44px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--ss-line);
+}
+.demo__stage .dm-screen__title {
+  color: var(--ss-text-strong);
+  font-size: 15px;
+  font-weight: 600;
+}
+.demo__stage .dm-screen__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.demo__stage .dm-screen__body > * { flex: 1; }

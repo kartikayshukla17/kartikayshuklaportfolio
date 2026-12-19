@@ -9,6 +9,7 @@ import { EmailSubscribersButton } from "~/components/EmailSubscribersButton";
 import { Footer } from "~/components/Footer";
 import { LikeButton } from "~/components/LikeButton";
 import { Masthead } from "~/components/Masthead";
+import { PostDemos } from "~/components/demos/PostDemos";
 import { ScrollProgress } from "~/components/ScrollProgress";
 import { ShareLinks } from "~/components/ShareLinks";
 import { trackEvent } from "~/lib/umami";
@@ -80,6 +81,7 @@ export function meta({ loaderData: post }: Route.MetaArgs) {
 
 export default function BlogPost({ loaderData: post }: Route.ComponentProps) {
   const endRef = useReadToEnd(post.slug);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   return (
     <div className="page">
@@ -102,7 +104,8 @@ export default function BlogPost({ loaderData: post }: Route.ComponentProps) {
               <ShareLinks url={`${SITE_URL}/blog/${post.slug}`} title={post.title} slug={post.slug} />
             </div>
           </div>
-          <div className="prose post__body" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
+          <div ref={bodyRef} className="prose post__body" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
+          <PostDemos bodyRef={bodyRef} html={post.bodyHtml} />
           <div ref={endRef} aria-hidden="true" />
 
           {!post.isDraft && <LikeButton slug={post.slug} />}

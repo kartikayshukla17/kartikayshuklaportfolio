@@ -6,6 +6,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
+import { DEMO_NAMES, isDemoName } from "./demos.ts";
 import { readingTime } from "./posts.ts";
 import { imageSizeFromUrl, isOnHost } from "./uploads.ts";
 
@@ -34,12 +35,30 @@ function remarkEscapeHtml() {
   };
 }
 
+/**
+ * Demos. A fenced block whose language is `demo` and whose body is a known demo name becomes an
+ * empty `<div data-demo="name">`, which the post page fills with the demo. Any other body stays a
+ * code block, so a misspelt name is visible rather than silently dropped.
+ */
+function remarkDemos() {
+  return (tree: MdastRoot) => {
+    visit(tree, "code", (node, index, parent) => {
+      const name = node.value.trim();
+      if (node.lang !== "demo" || !isDemoName(name) || !parent || index === undefined) return;
+      // An empty paragraph renamed to a div: remark-rehype honours hName/hProperties on any node.
+      parent.children[index] = { type: "paragraph", children: [], data: { hName: "div", hProperties: { dataDemo: name } } };
+    });
+  };
+}
+
 const schema = {
   ...defaultSchema,
   tagNames: [...(defaultSchema.tagNames ?? []), "figure", "figcaption"],
   attributes: {
     ...defaultSchema.attributes,
     img: [...(defaultSchema.attributes?.img ?? []), "width", "height", "loading", "decoding"],
+    // Only the registered names survive, so a slot can't be pointed at anything else.
+    div: [...(defaultSchema.attributes?.div ?? []), ["dataDemo", ...DEMO_NAMES] as [string, ...string[]]],
   },
   protocols: { ...defaultSchema.protocols, href: ["http", "https", "mailto"] },
 };
@@ -88,7 +107,7 @@ function rehypeFigures(options: { imageHost: string | null }) {
   };
 }
 
-const toMdast = unified().use(remarkParse).use(remarkEscapeHtml);
+const toMdast = unified().use(remarkParse).use(remarkEscapeHtml).use(remarkDemos);
 
 export type RenderedMarkdown = { html: string; readingMinutes: number };
 
