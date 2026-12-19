@@ -1,0 +1,115 @@
+/* The document is the card: it fills the stage, the ground for the dialog */
+.dm-pd .dm-pd__doc {
+  position: absolute;
+  inset: 0;
+}
+.dm-pd .dm-pd__page {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  height: 100%;
+  padding: 28px 40px;
+  background: var(--ss-surface);
+}
+.dm-pd .dm-pd__subhead { margin-top: 12px; }
+
+/* A sheet hanging from the document's title bar (38px and its rule), as macOS shows one: centred,
+   square at the top where it meets the bar; open, it still ends a gutter above the card's foot */
+.dm-pd .dm-pd__dialog {
+  position: absolute;
+  top: 39px;
+  left: 160px;
+  width: 320px;
+  display: grid;
+  align-content: start;
+  padding: 18px 20px 20px;
+  border-radius: 0 0 12px 12px;
+  background: var(--ss-raised, var(--ss-surface));
+  box-shadow: var(--ss-shadow-float);
+}
+.dm-pd .dm-pd__title {
+  margin-bottom: 14px;
+  color: var(--ss-text-strong);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dm-pd .dm-pd__group { display: grid; gap: 5px; }
+.dm-pd .dm-pd__label,
+.dm-pd .dm-pd__row-label {
+  color: var(--ss-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.dm-pd .dm-pd__seg { width: 100%; }
+
+/* The disclosure: one control, its chevron turning on itself */
+.dm-pd .dm-pd__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  margin-top: 16px;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border-radius: var(--ss-radius-sm);
+  color: var(--ss-text-strong);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 0.15s ease;
+}
+
+.dm-pd .dm-pd__more[data-pressed] { background: var(--ss-canvas); }
+.dm-pd .dm-pd__chev {
+  color: var(--ss-icon);
+  transition: rotate 0.3s cubic-bezier(0.45, 0, 0.1, 1);
+}
+.dm-pd .dm-pd__more[data-open] .dm-pd__chev { rotate: 180deg; }
+
+.dm-pd .dm-pd__advanced {
+  display: grid;
+  padding-top: 6px;
+}
+.dm-pd .dm-pd__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  height: 34px;
+  box-shadow: inset 0 -1px 0 var(--ss-line-faint);
+}
+.dm-pd .dm-pd__row:last-child { box-shadow: none; }
+
+/* A select's closed face: its value and a chevron, hugging its content */
+.dm-pd .dm-pd__select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--ss-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--ss-ink-4);
+  color: var(--ss-text-strong);
+  font-size: 12px;
+}
+.dm-pd .dm-pd__select-chev { color: var(--ss-icon-faint); }
+
+.dm-pd .dm-pd__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* Phone column: the sheet hangs from the 44px header and its rule, a 16px gutter each side */
+.dm-pd .ss-stage[data-layout="compact"] .dm-pd__dialog {
+  top: 45px;
+  left: 16px;
+  width: 326px;
+  padding: 16px 18px 18px;
+  border-radius: 0 0 12px 12px;
+}
+.dm-pd .ss-stage[data-layout="compact"] .dm-pd__title { margin-bottom: 10px; }
+.dm-pd .ss-stage[data-layout="compact"] .dm-pd__more { margin-top: 12px; }
+.dm-pd .ss-stage[data-layout="compact"] .dm-pd__row { height: 32px; }
+.dm-pd .ss-stage[data-layout="compact"] .dm-pd__foot { margin-top: 14px; }

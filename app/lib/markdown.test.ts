@@ -20,6 +20,26 @@ test("renders inline code and fenced code with its language class", () => {
   assert.equal(html, '<p>Run <code>ls</code>.</p>\n<pre><code class="language-sh">ls -la\n</code></pre>');
 });
 
+test("a demo block with a known name becomes an empty demo slot", () => {
+  const { html } = renderMarkdown("Before.\n\n```demo\nchunking\n```\n\nAfter.");
+  assert.equal(html, '<p>Before.</p>\n<div data-demo="chunking"></div>\n<p>After.</p>');
+});
+
+test("a demo block with an unknown name stays a code block", () => {
+  const { html } = renderMarkdown("```demo\nchunkin\n```");
+  assert.equal(html, '<pre><code class="language-demo">chunkin\n</code></pre>');
+});
+
+test("a demo slot can't be written as raw HTML", () => {
+  const { html } = renderMarkdown('<div data-demo="chunking"></div>');
+  assert.equal(html, "<p>&#x3C;div data-demo=\"chunking\">&#x3C;/div></p>");
+});
+
+test("a demo block adds nothing to the reading time", () => {
+  const words = Array.from({ length: 230 }, () => "word").join(" ");
+  assert.equal(renderMarkdown(`${words}\n\n\`\`\`demo\nchunking\n\`\`\``).readingMinutes, renderMarkdown(words).readingMinutes);
+});
+
 test("renders a thematic break", () => {
   const { html } = renderMarkdown("---");
   assert.equal(html, "<hr>");

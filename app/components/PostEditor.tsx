@@ -12,6 +12,7 @@ import { allowedActions, hasUnpublishedChanges, startsAsTouched, type LiveCopy, 
 import { isValidSlug, slugify } from "~/lib/slug";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CoverField } from "./CoverField";
+import { PostDemos } from "./demos/PostDemos";
 import { PhotoUploadIcon } from "./icons";
 import { ImageDetailsDialog } from "./ImageDetailsDialog";
 import { Input } from "./Input";
@@ -129,6 +130,7 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
 
   // Toolbar: pure text edits, then put the selection back once React has rendered the new value.
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
   const pendingSelection = useRef<{ range: [number, number]; focus: boolean } | null>(null);
   const bodyRef = useRef(body);
   bodyRef.current = body;
@@ -535,7 +537,8 @@ export function PostEditor({ postId, initial, draftVersion, status: postStatus, 
           data-active={tab === "preview" || undefined}
         >
           <p className="label editor__preview-label">Preview</p>
-          <div className="prose post__body editor__preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+          <div ref={preview} className="prose post__body editor__preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+          <PostDemos bodyRef={preview} html={previewHtml} />
         </div>
       </div>
 

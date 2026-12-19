@@ -1,0 +1,154 @@
+---
+title: 5 app design rules every design engineer should know
+date: 2026-12-19
+description: Chunking, inline validation, progressive disclosure, recognition over recall and change blindness, each shown on a working screen.
+---
+
+Most interface advice sounds obvious once you hear it, and then a week later you ship a form that
+breaks it. These five ideas come from psychology and usability research, and I run into them in
+nearly every app I build. Each one is cheap to get right when you're writing the component and
+expensive to retrofit after people have learned the broken version.
+
+I've put a small working demo under each rule. Each one plays on a loop while it's fully on
+screen.
+
+## 1. Chunking
+
+People read a screen in groups. A list of nine settings with equal spacing and a line under each
+one asks you to read all nine to find the one you came for. Split the same nine into three titled
+groups and you scan three titles, pick one, and read three rows.
+
+```demo
+chunking
+```
+
+Nothing changed in that demo except the structure. Same rows, same controls, same order. The gaps
+and the group names do the work.
+
+You've probably heard of George Miller's "seven, plus or minus two." His paper was about how much
+you can hold in short-term memory, and later research put the number nearer four. You don't need
+the exact figure. Treat it as a reason to group, and stop using it to cap a navigation bar at seven
+items.
+
+In practice:
+
+- Group by what the person is trying to do (account, notifications, privacy), not by how your
+  database stores it.
+- Let space separate the groups. A group title plus a gap reads faster than a divider line under
+  every row.
+- Chunk long strings too. A card number in fours or a one-time code in threes is easier to copy
+  and check than one unbroken run of digits.
+
+## 2. Inline validation
+
+The worst moment to tell someone a field is wrong is after they've filled in the whole form and
+pressed the button. They've moved on. Now they scroll back, find the red text, fix it, and press
+again.
+
+Check the field while they're still on it, and say what's wrong right under it.
+
+```demo
+inline-validation
+```
+
+Luke Wroblewski [tested this in 2009](https://alistapart.com/article/inline-validation-in-web-forms/):
+with inline validation, people finished forms 42% faster and made 22% fewer errors than with
+errors shown after submit.
+
+The timing matters as much as the placement:
+
+- Don't flag a field on the first keystroke. An email address is "invalid" until you've typed
+  the domain, and a red ring at the third character reads as nagging. Check after a pause or when
+  the person leaves the field.
+- Clear the error the moment they start fixing it. In the demo the red ring goes away on the first
+  new character, before the next check comes back.
+- Give the message a fixed lane under the field. If the form jumps down a line every time an error
+  appears, people lose their place in it.
+- Show that a slow check is running. The small orb in the field says "checking," so a pause doesn't
+  read as the app ignoring them.
+
+## 3. Progressive disclosure
+
+Most people who open an export dialog want a PDF of the whole thing. A few want a page range, a
+resolution, or the comments included. Show everyone all of it and the common case gets slower for
+the many, to save the few one click.
+
+Show the decision most people make, and keep the rest one step away.
+
+```demo
+progressive-disclosure
+```
+
+Two details make this work. The closed dialog is complete: Export works from the first frame, so
+the hidden settings are optional extras, not a step you might have missed. And "More options"
+opens in place, with the button moving down alongside, so you can see where the new settings
+came from.
+
+[Jakob Nielsen's write-up](https://www.nngroup.com/articles/progressive-disclosure/) adds the
+condition that makes or breaks it: you have to sort the features correctly. Hide something half
+your users need and you've added a click to half your sessions. Check your usage data before you
+decide what goes behind the fold.
+
+## 4. Recognition over recall
+
+Recognizing something is easier than recalling it. Picking "Export as PDF" from a list takes less
+effort than remembering that the command exists, what it's called, and that its shortcut is ⇧⌘E.
+
+```demo
+recognition-over-recall
+```
+
+A command menu is the clearest example I know. It opens on recent commands, each with its icon and
+shortcut, so you're choosing from what you can see. Type three letters and it narrows to the
+matches. You never had to remember the name, and each time you use it you see the shortcut, so you
+learn it without studying it.
+
+The same idea shows up all over an app:
+
+- Recent files and recent searches, so people pick instead of retyping.
+- Visible labels on icon buttons, or at least on hover. An unlabeled icon is a recall test.
+- Shortcuts printed next to menu items. People learn them from seeing them, not from a help page.
+- Autocomplete that shows real values (names, tags, places) instead of making people spell them
+  from memory.
+
+Nielsen lists it as [one of his ten usability heuristics](https://www.nngroup.com/articles/recognition-and-recall/):
+minimize what the user has to remember from one part of the interface to another.
+
+## 5. Change blindness
+
+People miss changes they aren't looking at, even large ones. In a 1998 study, Daniel Simons and
+Daniel Levin had a stranger ask passers-by for directions. Partway through, two people carrying a
+door walked between them, and the stranger was swapped for a different person. About half the
+people giving directions didn't notice they were now talking to someone else.
+
+Your interface does this to people all the time. Someone presses a button at the bottom of a
+screen, and the result appears at the top or across the window. Their eyes are on the button,
+so they never see the result.
+
+```demo
+change-blindness
+```
+
+In the demo, the promo code goes in at the bottom left, and the total changes in the summary on the
+right, where nobody is looking. Three things make the change findable:
+
+- **It moves.** A discount line opens and the total rolls to its new number instead of swapping in
+  place. Motion catches the eye at the edge of vision, where a static swap doesn't.
+- **It comes a beat after the click.** Apply says Applied on itself first, so the person sees
+  their action land, then the effect follows.
+- **One cue, said once.** The glow around the total (Border beam from [Libraries.dev](https://libraries.dev/beam))
+  runs a single lap and goes out. A highlight that keeps pulsing becomes background people learn
+  to ignore.
+
+The first fix, when you can manage it, is to put the result next to the action that caused it.
+When the layout won't let you, animate the change and point to it once.
+
+## The common thread
+
+All five rules come back to one thing: a person has limited attention and memory, and your
+interface decides how much of both it spends. Chunk so they read less. Validate early so they
+backtrack less. Disclose in steps so they decide less up front. Show options so they remember
+less. And when something changes, make sure they see it.
+
+For more rules like these, with the research behind each one, read Jon Yablonski's
+[Laws of UX](https://lawsofux.com/).

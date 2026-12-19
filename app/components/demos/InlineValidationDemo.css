@@ -1,0 +1,114 @@
+/* The window is the card: it fills the stage */
+.dm-iv .dm-iv__win {
+  position: absolute;
+  inset: 0;
+}
+
+.dm-iv .dm-iv__card {
+  display: grid;
+  align-content: start;
+  /* The form keeps a sign-up width, centred, however wide the card */
+  grid-template-columns: minmax(0, 360px);
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  padding: 28px 40px;
+  background: var(--ss-surface);
+}
+
+.dm-iv .dm-iv__title {
+  margin-bottom: 14px;
+  color: var(--ss-text-strong);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.dm-iv .dm-iv__group {
+  display: grid;
+  gap: 6px;
+}
+
+/* The field's end slot: one mark at a time, in a fixed box so the text never moves */
+.dm-iv .dm-iv__end {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.dm-iv .dm-iv__mark { display: block; width: 20px; height: 20px; }
+.dm-iv .dm-iv__orb { display: block; }
+
+/* Focus in ink, not the orange accent: here an orange ring would read as the error before there is one */
+.dm-iv .ss-field[data-focused]:not([data-status]) .ss-field__box {
+  box-shadow: inset 0 0 0 1px var(--ss-text-faint), 0 0 0 3px color-mix(in srgb, var(--ss-text-strong) 8%, transparent);
+}
+
+/* One line, always there, so a message never moves the form */
+.dm-iv .dm-iv__lane { height: 18px; }
+
+.dm-iv .dm-iv__msg {
+  color: var(--ss-text);
+  font-size: 11.5px;
+}
+.dm-iv .dm-iv__msg--error { color: var(--ss-danger-text, var(--ss-danger)); }
+.dm-iv .dm-iv__msg--ok { color: var(--ss-success-text, var(--ss-success)); }
+
+/* Continue: quiet until the name is free, then the accent; success on done */
+.dm-iv .dm-iv__button {
+  display: grid;
+  grid-template-areas: "stack";
+  place-items: center;
+  height: 38px;
+  margin-top: 10px;
+  border-radius: 8px;
+  background: var(--ss-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.45;
+  transition: opacity 0.25s ease, background-color 0.3s ease;
+}
+.dm-iv .dm-iv__button[data-ready] { opacity: 1; }
+.dm-iv .dm-iv__button[data-done] { background: var(--ss-success); }
+
+.dm-iv .dm-iv__layer,
+.dm-iv .dm-iv__label {
+  opacity: 0;
+  filter: blur(2px);
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+.dm-iv .dm-iv__layer {
+  grid-area: stack;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-box: trim-both cap alphabetic;
+}
+.dm-iv .dm-iv__layer[data-on],
+.dm-iv .dm-iv__label[data-on] {
+  opacity: 1;
+  filter: none;
+  transition-delay: 0.08s;
+}
+.dm-iv .dm-iv__labels { display: grid; justify-items: start; }
+.dm-iv .dm-iv__label { grid-area: 1 / 1; }
+
+.dm-iv .dm-iv__button .ss-check__ring { stroke: rgb(255 255 255 / 0.45); }
+.dm-iv .dm-iv__button .ss-check__arc { stroke: #fff; }
+.dm-iv .dm-iv__button .ss-check__fill { fill: #fff; }
+.dm-iv .dm-iv__button .ss-check__tick { stroke: var(--ss-success); }
+
+/* "Already have an account? Sign in", as filler under the action */
+.dm-iv .dm-iv__foot {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* Narrow: the form spans the screen */
+.dm-iv .ss-stage[data-layout="compact"] .dm-iv__card { padding: 24px 22px; }
+
+/* Phone header title on the form's left edge */
+.dm-iv .dm-screen__bar { padding-left: 22px; }
